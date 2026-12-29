@@ -14,6 +14,7 @@ class Player : public QObject
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
     Q_PROPERTY(bool paused READ paused NOTIFY pausedChanged)
     Q_PROPERTY(bool buffering READ buffering NOTIFY bufferingChanged)
+    Q_PROPERTY(bool hdrVideo READ hdrVideo NOTIFY hdrVideoChanged)
     Q_PROPERTY(bool hasVideo READ hasVideo NOTIFY tracksChanged)
     Q_PROPERTY(double position READ position NOTIFY positionChanged)
     Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
@@ -37,6 +38,7 @@ public:
     bool paused() const { return m_paused; }
     bool buffering() const { return m_active && (!m_loaded || m_cachePause); }
     bool hasVideo() const { return m_hasVideo; }
+    bool hdrVideo() const { return m_hdrVideo; }
     double position() const { return m_position; }
     double duration() const { return m_duration; }
     double volume() const { return m_volume; }
@@ -68,8 +70,12 @@ public:
     Q_INVOKABLE QString mediaInfo() const;
 
     // Called by the renderer: mpv drops the video track if a file is loaded
-    // before anything can draw it.
+    // before anything can draw it. Called again when the window is remade.
     void setRenderReady();
+    // Tells mpv what it's drawing for: HDR10 up to `peak` nits, or ordinary SDR.
+    void setHdrOutput(bool hdr, double peak);
+    // Pauses while the TV changes mode, then carries on unless told otherwise.
+    void hold(bool on);
 
 signals:
     void activeChanged();
@@ -79,6 +85,7 @@ signals:
     void durationChanged();
     void volumeChanged();
     void speedChanged();
+    void hdrVideoChanged();
     void tracksChanged();
     void chaptersChanged();
     void currentChanged();
@@ -100,7 +107,7 @@ private:
     int m_index = -1;
     bool m_active = false, m_loaded = false, m_paused = false, m_cachePause = false;
     bool m_muted = false, m_hasVideo = false, m_renderReady = false, m_resume = true;
-    bool m_autoplayNext = true, m_subtitlesOff = false;
+    bool m_autoplayNext = true, m_subtitlesOff = false, m_hdrVideo = false, m_held = false;
     double m_position = 0, m_duration = 0, m_volume = 100, m_speed = 1, m_lastSaved = 0;
     qint64 m_entryId = -1;
     QVariantList m_tracks, m_chapters;

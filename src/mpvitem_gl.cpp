@@ -1,4 +1,4 @@
-#include "mpvitem.h"
+#include "mpvitem_gl.h"
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
 #include <mpv/render_gl.h>

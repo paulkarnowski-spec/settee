@@ -68,6 +68,7 @@ Player::Player(History *history, const QString &configDir, QObject *parent)
     mpv_observe_property(h, 0, "pause", MPV_FORMAT_FLAG);
     mpv_observe_property(h, 0, "mute", MPV_FORMAT_FLAG);
     mpv_observe_property(h, 0, "paused-for-cache", MPV_FORMAT_FLAG);
+    mpv_observe_property(h, 0, "video-params/gamma", MPV_FORMAT_STRING);
     mpv_observe_property(h, 0, "track-list", MPV_FORMAT_NODE);
     mpv_observe_property(h, 0, "chapter-list", MPV_FORMAT_NODE);
     mpv_set_wakeup_callback(h, [](void *self) {
@@ -171,11 +172,36 @@ void Player::load()
 
 void Player::setRenderReady()
 {
-    if (m_renderReady)
+    if (m_renderReady) {
+        // mpv dropped the picture when the last renderer went; ask for it back.
+        if (m_active && m_loaded)
+            set("vid", "auto");
         return;
+    }
     m_renderReady = true;
     if (m_active)
         load();
+}
+
+void Player::setHdrOutput(bool hdr, double peak)
+{
+    set("target-trc", hdr ? "pq" : "auto");
+    set("target-prim", hdr ? "bt.2020" : "auto");
+    // For a screen dimmer than the film, bring down the highlights only; the
+    // default curve darkens shadows and faces as well.
+    set("tone-mapping", hdr ? "bt.2390" : "auto");
+    set("target-peak", hdr ? QString::number(qRound(peak)) : QString("auto"));
+}
+
+void Player::hold(bool on)
+{
+    if (on && m_active && !m_paused) {
+        m_held = true;
+        set("pause", true);
+    } else if (!on && m_held) {
+        m_held = false;
+        set("pause", false);
+    }
 }
 
 void Player::remember()
@@ -190,6 +216,7 @@ void Player::leave()
 {
     m_active = false;
     m_loaded = false;
+    m_held = false;
     emit activeChanged();
     emit bufferingChanged();
 }
@@ -203,7 +230,11 @@ void Player::stop()
     command({"stop"});
 }
 
-void Player::togglePause() { set("pause", !m_paused); }
+void Player::togglePause()
+{
+    m_held = false;
+    set("pause", !m_paused);
+}
 
 void Player::seek(double s)
 {
@@ -284,7 +315,12 @@ QString Player::mediaInfo() const
         parts << QString("%1 × %2").arg(get("video-params/w").toInt()).arg(h);
         parts << get("video-format").toString().toUpper();
         const QString gamma = get("video-params/gamma").toString();
-        if (gamma == "pq") parts << "HDR";
+        int dolby = 0;
+        for (const auto &t : m_tracks)
+            if (t.toMap()["type"] == "video" && t.toMap()["selected"].toBool())
+                dolby = t.toMap()["dolby-vision-profile"].toInt();
+        if (dolby) parts << tr("Dolby Vision profile %1").arg(dolby);
+        else if (gamma == "pq") parts << "HDR10";
         else if (gamma == "hlg") parts << "HLG";
         const double fps = get("container-fps").toDouble();
         if (fps > 0)
@@ -393,6 +429,13 @@ void Player::onProperty(const mpv_event_property *p)
     } else if (name == "paused-for-cache") {
         m_cachePause = f;
         emit bufferingChanged();
+    } else if (name == "video-params/gamma") {
+        const QByteArray g = has ? *static_cast<char **>(p->data) : "";
+        const bool hdr = g == "pq" || g == "hlg";
+        if (hdr != m_hdrVideo) {
+            m_hdrVideo = hdr;
+            emit hdrVideoChanged();
+        }
     } else if (name == "track-list" && has) {
         m_tracks.clear();
         m_hasVideo = false;

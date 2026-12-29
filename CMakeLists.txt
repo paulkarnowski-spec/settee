@@ -21,6 +21,7 @@ pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 qt_add_library(settee_core STATIC
   src/didl.cpp src/didl.h
   src/dlna.cpp src/dlna.h
+  src/hdr.cpp src/hdr.h
   src/history.cpp src/history.h
   src/media.cpp src/media.h
   src/steam.cpp src/steam.h
@@ -34,14 +35,22 @@ qt_add_executable(settee
   src/app.cpp src/app.h
   src/browser.cpp src/browser.h
   src/gamepad.cpp src/gamepad.h
-  src/mpvitem.cpp src/mpvitem.h
   src/player.cpp src/player.h
   src/thumbnails.cpp src/thumbnails.h
 )
 if(WIN32)
-  target_sources(settee PRIVATE packaging/settee.rc)
+  # HDR needs Direct3D: QQuickRhiItem's RGB10A2 (Qt 6.8) and mpv's D3D11 render API (0.42).
+  if(Qt6_VERSION VERSION_LESS 6.8)
+    message(FATAL_ERROR "Windows builds need Qt 6.8 or later")
+  endif()
+  find_package(Qt6 QUIET OPTIONAL_COMPONENTS GuiPrivate) # a package of its own since 6.10
+  target_sources(settee PRIVATE packaging/settee.rc src/mpvitem_d3d11.cpp src/mpvitem_d3d11.h)
+  target_sources(settee_core PRIVATE src/hdr_win.cpp)
+  target_link_libraries(settee_core PUBLIC user32 dxgi dxguid)
   set_target_properties(settee PROPERTIES WIN32_EXECUTABLE TRUE)
-  target_link_libraries(settee PRIVATE netapi32 mpr advapi32)
+  target_link_libraries(settee PRIVATE netapi32 mpr advapi32 Qt6::GuiPrivate)
+else()
+  target_sources(settee PRIVATE src/mpvitem_gl.cpp src/mpvitem_gl.h)
 endif()
 
 # Put the QML files next to the module's qmldir instead of in a qml/ subfolder.
@@ -65,7 +74,7 @@ qt_add_qml_module(settee
     assets/steam/portrait.png assets/steam/landscape.png
     assets/steam/hero.png assets/steam/logo.png
 )
-qt_add_shaders(settee "settee_shaders" PREFIX "/shaders" BASE qml FILES qml/rounded.frag)
+qt_add_shaders(settee "settee_shaders" PREFIX "/shaders" BASE qml FILES qml/rounded.frag qml/hdr.frag)
 target_link_libraries(settee PRIVATE settee_core
   Qt6::OpenGL Qt6::Quick PkgConfig::MPV PkgConfig::SDL2)
 target_compile_definitions(settee PRIVATE SETTEE_VERSION="${PROJECT_VERSION}")
@@ -81,7 +90,7 @@ option(SETTEE_TESTS "Build the unit tests" ON)
 if(SETTEE_TESTS)
   enable_testing()
   find_package(Qt6 REQUIRED COMPONENTS Test)
-  foreach(t tst_vdf tst_dlna tst_history)
+  foreach(t tst_vdf tst_dlna tst_history tst_hdr)
     qt_add_executable(${t} tests/${t}.cpp)
     set_target_properties(${t} PROPERTIES WIN32_EXECUTABLE FALSE)
     target_link_libraries(${t} PRIVATE settee_core Qt6::Test)

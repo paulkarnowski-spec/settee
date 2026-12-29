@@ -331,7 +331,8 @@ FocusScope {
                 core.chapters.forEach((c, n) => r.push({ label: c.title || qsTr("Chapter %1").arg(n + 1), detail: Theme.time(c.time), run: () => { core.seekTo(c.time); closePanel() } }))
             }
             const info = core.mediaInfo()
-            if (info) r.push({ header: qsTr("About this file") }, { label: info })
+            const range = !core.hdrVideo ? "" : hdr.output ? qsTr("Shown in HDR") : qsTr("HDR, converted for an ordinary screen")
+            if (info) r.push({ header: qsTr("About this file") }, { label: info, detail: range })
         }
         return r
     }

@@ -2,8 +2,8 @@
 #include "browser.h"
 #include "dlna.h"
 #include "gamepad.h"
+#include "hdr.h"
 #include "history.h"
-#include "mpvitem.h"
 #include "player.h"
 #include "steam.h"
 #include "thumbnails.h"
@@ -25,7 +25,62 @@
 #include <cstdio>
 #ifdef Q_OS_WIN
 #include <windows.h>
+#include <QAbstractNativeEventFilter>
+#include <rhi/qrhi.h>
 #endif
+
+// Pretends the screen can do HDR and starts with it off, so that everything
+// except the screen can be tested anywhere. The colours look wrong: they're
+// HDR10 values shown as if they were ordinary ones.
+struct SimulatedHdr : Hdr::Backend
+{
+    bool on = false;
+    Hdr::Screen query(QWindow *) override { return {true, on, 800}; }
+    bool enable(QWindow *, bool v) override { on = v; return true; }
+    void restore() override { on = false; }
+};
+
+#ifdef Q_OS_WIN
+// Someone turned HDR on or off, or plugged in another screen.
+class DisplayWatcher : public QAbstractNativeEventFilter
+{
+public:
+    explicit DisplayWatcher(Hdr *h) : m_hdr(h)
+    {
+        m_later.setSingleShot(true);
+        m_later.setInterval(500);
+        QObject::connect(&m_later, &QTimer::timeout, h, &Hdr::refresh);
+    }
+    bool nativeEventFilter(const QByteArray &, void *message, qintptr *) override
+    {
+        const UINT m = static_cast<MSG *>(message)->message;
+        if (m == WM_DISPLAYCHANGE || m == WM_EXITSIZEMOVE)
+            m_later.start();
+        return false;
+    }
+private:
+    Hdr *m_hdr;
+    QTimer m_later;
+};
+#endif
+
+// HDR is decided when a window's surface is made, so changing it takes a new one.
+static void remakeWindow(QQuickWindow *w, bool hdr)
+{
+    w->setProperty("_qt_sg_hdr_format", hdr ? QByteArray("hdr10") : QByteArray());
+    if (!w->handle())
+        return;
+    const auto visibility = w->visibility();
+    const QRect geometry = w->geometry();
+    const bool quits = QGuiApplication::quitOnLastWindowClosed();
+    QGuiApplication::setQuitOnLastWindowClosed(false);
+    w->destroy();
+    if (visibility == QWindow::Windowed)
+        w->setGeometry(geometry);
+    w->setVisibility(visibility);
+    w->requestActivate();
+    QTimer::singleShot(0, w, [quits] { QGuiApplication::setQuitOnLastWindowClosed(quits); });
+}
 
 // "Down;Select;wait:500;shot:/tmp/a.png;quit" - drives the interface the way a
 // controller would. Used by CI to check that a build really starts and draws.
@@ -64,15 +119,20 @@ static void runAutomation(QString script, App *app, QQuickWindow *window)
 
 int main(int argc, char *argv[])
 {
-    // The scene graph has to share OpenGL with mpv's render API.
+    // The scene graph has to share a graphics API with mpv's renderer.
+#ifdef Q_OS_WIN
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D11);
+#else
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+#endif
     QCoreApplication::setApplicationName("Settee");
     QCoreApplication::setApplicationVersion(SETTEE_VERSION);
     QGuiApplication qt(argc, argv);
     setlocale(LC_NUMERIC, "C"); // mpv insists; Qt resets it from the environment
 
 #ifdef Q_OS_WIN
-    if (AttachConsole(ATTACH_PARENT_PROCESS)) { // so --help is visible from a terminal
+    // So that --help is visible from a terminal, unless the output already goes somewhere.
+    if (!GetStdHandle(STD_ERROR_HANDLE) && AttachConsole(ATTACH_PARENT_PROCESS)) {
         freopen("CONOUT$", "w", stdout);
         freopen("CONOUT$", "w", stderr);
     }
@@ -146,6 +206,8 @@ int main(int argc, char *argv[])
     Dlna dlna;
     Browser browser(&dlna, &history);
     Gamepad pad;
+    const bool simulateHdr = qEnvironmentVariableIsSet("SETTEE_SIMULATE_HDR");
+    Hdr hdr(simulateHdr ? std::make_unique<SimulatedHdr>() : Hdr::systemBackend());
 
     QObject::connect(&pad, &Gamepad::key, &app, &App::sendKey);
     QObject::connect(&pad, &Gamepad::styleChanged, &app, &App::setPadStyle);
@@ -153,6 +215,11 @@ int main(int argc, char *argv[])
     auto awake = [&] { app.keepAwake(player.active() && !player.paused()); };
     QObject::connect(&player, &Player::activeChanged, &app, awake);
     QObject::connect(&player, &Player::pausedChanged, &app, awake);
+    auto playback = [&] { hdr.setPlayback(player.active(), player.hdrVideo()); };
+    QObject::connect(&player, &Player::activeChanged, &hdr, playback);
+    QObject::connect(&player, &Player::hdrVideoChanged, &hdr, playback);
+    QObject::connect(&hdr, &Hdr::switching, &player, &Player::hold);
+    QObject::connect(&hdr, &Hdr::changed, &player, [&] { player.setHdrOutput(hdr.output(), hdr.targetPeak()); });
     QObject::connect(&server, &QLocalServer::newConnection, &app, [&] {
         while (QLocalSocket *s = server.nextPendingConnection()) {
             QObject::connect(s, &QLocalSocket::disconnected, s, [s, &app] {
@@ -171,6 +238,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("files", &browser);
     ctx->setContextProperty("dlna", &dlna);
     ctx->setContextProperty("history", &history);
+    ctx->setContextProperty("hdr", &hdr);
     ctx->setContextProperty("startFullscreen", !cli.isSet(windowed)
         && (cli.isSet(fullscreen) || Steam::inBigPicture() || app.setting("startFullscreen", true).toBool()));
     engine.load(QUrl("qrc:/qt/qml/Settee/Main.qml"));
@@ -178,6 +246,33 @@ int main(int argc, char *argv[])
         return 1;
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
     app.setWindow(window);
+    QObject::connect(&hdr, &Hdr::surfaceOutdated, window, [&, window] {
+        remakeWindow(window, hdr.wantsSurface());
+        if (simulateHdr)
+            hdr.setOutput(hdr.wantsSurface());
+    });
+    QObject::connect(window, &QWindow::visibilityChanged, &hdr, [&](QWindow::Visibility v) {
+        if (v != QWindow::Hidden) // which it is for a moment while being remade
+            hdr.setFullscreen(v == QWindow::FullScreen);
+    });
+    QObject::connect(window, &QWindow::screenChanged, &hdr, &Hdr::refresh, Qt::QueuedConnection);
+#ifdef Q_OS_WIN
+    DisplayWatcher watcher(&hdr);
+    qt.installNativeEventFilter(&watcher);
+    if (!simulateHdr) {
+        // Believe the surface, not the request: Qt falls back to SDR by itself.
+        QObject::connect(window, &QQuickWindow::beforeSynchronizing, &hdr, [&hdr, window, last = false]() mutable {
+            const auto *s = window->swapChain();
+            const bool now = s && s->format() == QRhiSwapChain::HDR10;
+            if (now != last) {
+                last = now;
+                QMetaObject::invokeMethod(&hdr, [&hdr, now] { hdr.setOutput(now); }, Qt::QueuedConnection);
+            }
+        }, Qt::DirectConnection);
+    }
+#endif
+    hdr.setFullscreen(window->visibility() == QWindow::FullScreen);
+    hdr.setWindow(window);
     dlna.search();
     if (!targets.isEmpty())
         emit app.openRequested(targets);
@@ -186,5 +281,6 @@ int main(int argc, char *argv[])
 
     const int rc = qt.exec();
     player.stop();
+    hdr.restore();
     return rc;
 }

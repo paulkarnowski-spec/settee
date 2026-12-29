@@ -31,13 +31,19 @@ FocusScope {
             toggle(qsTr("Pass surround sound to the receiver"), qsTr("Sends Dolby and DTS untouched. Needs a receiver or soundbar that decodes them"), "passthrough", false),
             { header: qsTr("Screen") },
             toggle(qsTr("Start full screen"), "", "startFullscreen", true),
+        ].concat(hdr.offered ? [
+            choice(qsTr("HDR"), hdr.supported ? qsTr("Automatic turns the TV's HDR on for HDR video, then off again") : qsTr("This screen doesn't report HDR support"), "hdrMode", "auto",
+                [["auto", qsTr("Automatic")], ["follow", qsTr("Same as Windows")], ["off", qsTr("Off")]]),
+            choice(qsTr("HDR brightness limit"), qsTr("Brighter highlights are eased down to fit. Use your TV's peak if you know it"), "hdrPeak", 0,
+                [[0, qsTr("Automatic")], [400, "400"], [600, "600"], [800, "800"], [1000, "1000"], [1500, "1500"], [2000, "2000"], [4000, "4000"], [10000, qsTr("Leave it to the TV")]])
+        ] : []).concat([
             choice(qsTr("Interface size"), "", "scale", 1, [[0.85, qsTr("Small")], [1, qsTr("Normal")], [1.15, qsTr("Large")], [1.3, qsTr("Largest")]]),
             { header: qsTr("Settee") },
             { label: qsTr("Add to Steam"), detail: qsTr("Puts Settee in your library so it opens from Big Picture"), run: () => root.toast(app.addToSteam()) },
             { label: qsTr("Clear watch history"), detail: qsTr("Forgets every resume position"), run: () => root.choose(qsTr("Clear watch history?"), qsTr("Settee will forget where you stopped in every file."), [
                 { label: qsTr("Keep it"), icon: "back", run: () => {} }, { label: qsTr("Clear history"), icon: "trash", run: () => { history.clear(); root.toast(qsTr("History cleared.")) } }]) },
             { label: qsTr("Version"), value: Qt.application.version }
-        ]
+        ])
     }
     PillButton {
         id: backButton

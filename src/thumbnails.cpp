@@ -149,7 +149,7 @@ QImage Thumbnails::make(const QString &path)
     return readScaled(cached); // an empty file marks one that has no picture
 }
 
-bool Thumbnails::extract(const QString &path, const QString &target)
+bool Thumbnails::extract(const QString &path, const QString &target, bool hdr)
 {
     QTemporaryDir tmp;
     mpv_handle *h = mpv_create();
@@ -162,11 +162,13 @@ bool Thumbnails::extract(const QString &path, const QString &target)
         {"config", "no"}, {"vo", "image"}, {"vo-image-format", "jpg"}, {"vo-image-jpeg-quality", "85"},
         {"vo-image-outdir", tmp.path().toUtf8()}, {"ao", "null"}, {"aid", "no"}, {"sid", "no"},
         {"hwdec", "no"}, {"frames", "1"}, {"start", "12%"}, {"hr-seek", "no"}, {"untimed", "yes"},
-        {"vf", "scale=w=480:h=-2"}, {"ytdl", "no"}, {"load-scripts", "no"}, {"idle", "no"},
+        {"vf", hdr ? "lavfi=[scale=w=480:h=-2,zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,"
+                     "tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p]" : "scale=w=480:h=-2"}, {"ytdl", "no"}, {"load-scripts", "no"}, {"idle", "no"},
         {"audio-display", "embedded-first"}, {"autoload-files", "no"}, {"vd-lavc-threads", "2"}};
     for (const auto &[k, v] : opts)
         mpv_set_option_string(h, k, v.constData());
-    bool finished = false;
+    bool finished = false, foundHdr = false;
+    mpv_observe_property(h, 0, "video-params/gamma", MPV_FORMAT_STRING);
     if (mpv_initialize(h) >= 0) {
         const QByteArray file = QDir::toNativeSeparators(path).toUtf8();
         const char *cmd[] = {"loadfile", file.constData(), nullptr};
@@ -174,7 +176,15 @@ bool Thumbnails::extract(const QString &path, const QString &target)
         QElapsedTimer t;
         t.start();
         while (!m_quit && t.elapsed() < 12000) {
-            const auto id = mpv_wait_event(h, 0.2)->event_id;
+            const mpv_event *e = mpv_wait_event(h, 0.2);
+            const auto id = e->event_id;
+            if (id == MPV_EVENT_PROPERTY_CHANGE) {
+                const auto *p = static_cast<mpv_event_property *>(e->data);
+                if (p->format == MPV_FORMAT_STRING) {
+                    const QByteArray gamma = *static_cast<char **>(p->data);
+                    foundHdr |= gamma == "pq" || gamma == "hlg";
+                }
+            }
             if (id == MPV_EVENT_END_FILE || id == MPV_EVENT_SHUTDOWN) {
                 finished = true;
                 break;
@@ -184,6 +194,10 @@ bool Thumbnails::extract(const QString &path, const QString &target)
     mpv_terminate_destroy(h);
     if (m_quit)
         return false;
+    // HDR saved as it stands looks grey and washed out. Do it again, properly;
+    // if that fails, the grey one is better than nothing.
+    if (foundHdr && !hdr && extract(path, target, true) && QFileInfo(target).size() > 0)
+        return true;
     const auto files = QDir(tmp.path()).entryInfoList({"*.jpg"}, QDir::Files, QDir::Name);
     if (!files.isEmpty())
         return QFile::copy(files.first().filePath(), target);

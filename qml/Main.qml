@@ -14,6 +14,7 @@ Window {
     color: "black"
 
     property string screen: "home"       // what is underneath the player
+    readonly property bool hdrOutput: hdr.output
     property bool touched: false         // has anyone pressed anything yet?
     property var trail: []               // folders above the current one: { uri, title, row }
 
@@ -96,6 +97,8 @@ Window {
         })
     }
     function applySettings() {
+        hdr.mode = app.setting("hdrMode", "auto")
+        hdr.peak = app.setting("hdrPeak", 0)
         core.autoplayNext = app.setting("autoplayNext", true)
         core.set("hwdec", app.setting("hwdec", true) ? "auto-safe" : "no")
         core.set("alang", app.setting("audioLang", ""))
@@ -137,7 +140,15 @@ Window {
         function onFailed(message) { root.toast(message) }
     }
 
-    MpvItem { anchors.fill: parent; player: core }
+    MpvItem { anchors.fill: parent; player: core; hdr: root.hdrOutput }
+
+    // The interface is drawn for an ordinary screen. When the window is HDR it goes
+    // through a texture, so that one shader can convert all of it.
+    Item {
+    id: ui
+    anchors.fill: parent
+    layer.enabled: root.hdrOutput
+    layer.effect: ShaderEffect { fragmentShader: "qrc:/shaders/hdr.frag.qsb" }
 
     Rectangle {
         id: shell
@@ -186,6 +197,7 @@ Window {
     ChoiceDialog { id: dialog }
     TextPrompt { id: prompt }
     Toast { id: note }
+    } // ui
 
     // Anything no page wanted ends up here.
     Item {

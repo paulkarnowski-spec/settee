@@ -23,7 +23,7 @@ protected:
 
 private:
     QImage make(const QString &path);
-    bool extract(const QString &path, const QString &target);
+    bool extract(const QString &path, const QString &target, bool hdr = false);
 
     QString m_cache;
     QMutex m_mutex;
