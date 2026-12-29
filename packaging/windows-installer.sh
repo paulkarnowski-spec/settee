@@ -9,7 +9,8 @@ list=$out/uninstall-files.nsh
 (cd "$dist"
  find . -type f -printf '%P\n' | sort | sed 's|/|\\|g; s|.*|Delete "$INSTDIR\\&"|'
  find . -mindepth 1 -type d -printf '%P\n' | sort -r | sed 's|/|\\|g; s|.*|RMDir "$INSTDIR\\&"|') > "$list"
-MSYS2_ARG_CONV_EXCL='*' makensis -V2 -NOCD -DVERSION="$version" -DDIST="$dist" -DFILES="$list" \
-  -DOUT="$out/Settee-$version-setup.exe" packaging/settee.nsi
+w() { tr / '\\' <<< "$1"; } # on Windows, NSIS only finds files by backslashed paths
+MSYS2_ARG_CONV_EXCL='*' makensis -V2 -NOCD -DVERSION="$version" -DDIST="$(w "$dist")" -DFILES="$(w "$list")" \
+  -DOUT="$(w "$out/Settee-$version-setup.exe")" "$(w packaging/settee.nsi)"
 rm "$list"
 ls -l "$out"

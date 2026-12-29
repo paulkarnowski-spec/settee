@@ -28,10 +28,11 @@ find "$out" -name '*.dll' -printf '%f\n' | sort -u | while read -r f; do
 done | xargs pacman -Qqo | sort -u > "$out/licenses/packages"
 while read -r p; do
   l=$MINGW_PREFIX/share/licenses/${p#"$MINGW_PACKAGE_PREFIX-"}
-  if [ -d "$l" ]; then cp -r "$l" "$out/licenses/"; else echo "no licence folder: $p"; fi
+  [ ! -d "$l" ] || cp -r "$l" "$out/licenses/" # those under the GPL and the like have none: PACKAGES.txt names them
 done < "$out/licenses/packages"
 { echo "Settee includes these MSYS2 packages (source: https://packages.msys2.org)"
-  xargs pacman -Q < "$out/licenses/packages"; } > "$out/licenses/PACKAGES.txt"
+  xargs pacman -Qi < "$out/licenses/packages" \
+    | awk -F ' *: ' '/^Name/{n=$2} /^Version/{v=$2} /^Licenses/{print n, v " - " $2}'; } > "$out/licenses/PACKAGES.txt"
 rm "$out/licenses/packages"
 ls "$out" "$out/qml/QtQuick"
 du -sh "$out"

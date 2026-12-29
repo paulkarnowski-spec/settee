@@ -19,8 +19,8 @@ VIAddVersionKey FileVersion "${VERSION}"
 VIAddVersionKey FileDescription "Settee installer"
 VIAddVersionKey LegalCopyright "GPL-3.0"
 
-!define MUI_ICON "packaging/settee.ico"
-!define MUI_UNICON "packaging/settee.ico"
+!define MUI_ICON "packaging\settee.ico"
+!define MUI_UNICON "packaging\settee.ico"
 !define MUI_COMPONENTSPAGE_NODESC
 !define MUI_FINISHPAGE_RUN "$INSTDIR\settee.exe"
 !insertmacro MUI_PAGE_COMPONENTS
@@ -69,7 +69,7 @@ Section "Settee" Main
   !insertmacro WaitUntilClosed "$INSTDIR"
 
   SetOutPath "$INSTDIR"
-  File /r "${DIST}/*"
+  File /r "${DIST}\*"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Settee.lnk" "$INSTDIR\settee.exe"
 
