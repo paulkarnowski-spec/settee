@@ -136,12 +136,11 @@ there but nobody has confirmed that it works.
 ### Partly done: written but unconfirmed
 - **Gamepad.** Tests injected key events after the SDL stage. No real or virtual pad
   has been used.
-- **Everything Windows-only:** `\\server\share` browsing, listing a server's shares,
-  passwords saved in Windows Credential Manager, drive list, keep-awake
+- **Windows-only:** listing a server's shares, drive list, keep-awake
 - **Add to Steam:** `--add-to-steam` and the button in Settings. Never run against
   a real Steam install. Steam must be closed first.
 - Local folder browsing with pictures or list, sorting, paging, options menu
-- DLNA below the top level, DLNA playback, server-supplied subtitles
+- DLNA subtitles supplied by the server
 - Player side panels: subtitles, audio (night mode, output device), queue, and
   picture/playback (speed, shape, fill, deinterlace, brightness, repeat, chapters)
 - Continue watching, resuming, autoplay of the next file
@@ -152,10 +151,9 @@ there but nobody has confirmed that it works.
   (needs yt-dlp installed)
 
 - **HDR on Windows** (section 4): everything but the last step is tested, using
-  `SETTEE_SIMULATE_HDR=1`. Real HDR output needs a real HDR screen.
+  `SETTEE_SIMULATE_HDR=1`. Real output is confirmed on the owner's TV.
 
 ### Planned: not started
-- README
 - Matching the display's refresh rate to the video
 - Disc support: DVD/Blu-ray folders and ISO files
 - Keep-awake on Linux
@@ -290,11 +288,11 @@ another player.
 The Windows build runs on the owner's PC. HDR works there: "About this
 file" says it's on, and the owner says the picture looks right on the TV. The power
 button's Sleep and Shut down have only been simulated (`SETTEE_SIMULATE_POWER=1`; always
-set it when automating those). Not reported yet: switching back afterwards, hardware decoding, the gamepad and Steam.
+set it when automating those). DLNA and network
+folders with a password work there too. Not reported yet: switching back afterwards, hardware decoding, the gamepad and Steam.
 
 1. **Test on the owner's PC and TV**: an HDR film (does the TV report HDR, does it switch
-   back?), a real controller, Add to Steam and launching from Big Picture, a network
-   share with a password, and DLNA playback.
+   back?), a real controller, Add to Steam and launching from Big Picture.
 2. Walk through every page, panel and dialog in the "unconfirmed" list with `--automation`.
 3. Fix what turns up.
 

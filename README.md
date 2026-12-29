@@ -60,8 +60,7 @@ Settings has a brightness limit if highlights look wrong.
 - Dolby Vision profile 5 films show wrong colours. Other profiles play as HDR10.
 - HDR10 metadata isn't sent to the TV, so some TVs may not reach their full brightness.
 - HDR output is for Windows only. On Linux, HDR films are converted for an ordinary screen.
-- Controllers, Steam, network folders with passwords and DLNA have had little or no testing
-  on real equipment.
+- Controllers and Steam have had little or no testing on real equipment.
 
 ## Build it
 
