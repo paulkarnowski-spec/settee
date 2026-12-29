@@ -56,6 +56,7 @@ FocusScope {
                 width: parent.width
                 height: contentHeight
                 interactive: false
+                keyNavigationEnabled: true // otherwise off when not interactive
                 model: dialog.options
                 delegate: Rectangle {
                     id: opt

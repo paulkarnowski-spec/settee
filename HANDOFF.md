@@ -220,6 +220,9 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
   and could quit before being given its file; the empty result was then cached. It now
   idles, and old empty results are tried again.
 
+- **Pop-up questions stuck on the first answer** with keys or a pad: a ListView with
+  `interactive: false` ignores arrow keys unless `keyNavigationEnabled` is set.
+
 ### Test traps
 - In a container with software OpenGL, mpv 0.37 often draws nothing but black. Stock
   `mpv --vo=gpu --gpu-sw=yes` does the same, so it isn't Settee.
