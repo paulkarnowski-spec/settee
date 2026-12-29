@@ -299,6 +299,6 @@ set it when automating those). Not reported yet: switching back afterwards, hard
 3. Fix what turns up.
 
 **To release:** raise the version in `CMakeLists.txt`, write `packaging/notes/<version>.md`,
-merge to main, then push a tag such as `v0.1.1`. The Windows workflow tests the build and
-the installer (`packaging/settee.nsi`, NSIS, per user, unsigned) and then publishes both
-the installer and a zip as a GitHub release.
+merge to main, then run the Windows workflow there with "Publish a release" ticked
+(Actions > Windows > Run workflow). It tests the build and the installer (`packaging/settee.nsi`, NSIS, per user, unsigned) and then publishes both
+the installer and a zip as a GitHub release, tag included.

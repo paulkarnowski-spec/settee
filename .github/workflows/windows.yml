@@ -1,9 +1,15 @@
 name: Windows
 on:
   push:
+    branches: ['**']
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a release if everything passes
+        type: boolean
+        default: false
 concurrency:
-  group: windows-${{ github.ref }}
+  group: windows-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -124,10 +130,11 @@ jobs:
           name: Settee-setup
           path: release/*-setup.exe
 
-  # Pushing a tag such as v0.1.0 publishes a release, once everything above has passed.
+  # Actions > Windows > Run workflow, on main with "Publish a release" ticked. The version
+  # is the one in CMakeLists.txt; GitHub makes the tag along with the release.
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: inputs.release && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -140,8 +147,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v=${GITHUB_REF_NAME#v}
-          test -f "files/Settee-setup/Settee-$v-setup.exe" # the tag must match CMakeLists.txt
+          v=$(sed -n 's/^project(Settee VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           (cd files/Settee-windows-x64 && zip -qr "../Settee-$v-windows-x64.zip" Settee)
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Settee $v" --notes-file "packaging/notes/$v.md" \
+          gh release create "v$v" --target "$GITHUB_SHA" --title "Settee $v" --notes-file "packaging/notes/$v.md" \
             "files/Settee-setup/Settee-$v-setup.exe" "files/Settee-$v-windows-x64.zip"
