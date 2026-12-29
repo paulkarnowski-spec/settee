@@ -76,7 +76,8 @@ FocusScope {
         highlightMoveDuration: 200
         preferredHighlightBegin: 20 * Theme.u
         preferredHighlightEnd: height - 120 * Theme.u
-        highlightRangeMode: GridView.ApplyRange
+        highlightRangeMode: app.inputMode === "mouse" ? GridView.NoHighlightRange : GridView.ApplyRange
+        highlightFollowsCurrentItem: app.inputMode !== "mouse" // it has a wheel for that
         keyNavigationWraps: false
         cacheBuffer: 800
         onCountChanged: {
@@ -151,7 +152,7 @@ FocusScope {
                 anchors.fill: parent
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onPositionChanged: if (app.inputMode === "mouse") { grid.currentIndex = cell.index; grid.forceActiveFocus() }
+                onPositionChanged: if (app.pointing()) { grid.currentIndex = cell.index; grid.forceActiveFocus() }
                 onClicked: m => {
                     grid.currentIndex = cell.index
                     m.button === Qt.RightButton ? page.menu() : grid.activate()

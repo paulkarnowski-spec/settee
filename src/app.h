@@ -1,6 +1,7 @@
 #pragma once
 #include <QObject>
 #include <QPointF>
+#include <QElapsedTimer>
 #include <QPointer>
 #include <QSettings>
 #include <QTimer>
@@ -37,6 +38,10 @@ public:
     Q_INVOKABLE QVariant setting(const QString &key, const QVariant &fallback = {}) const;
     Q_INVOKABLE void setSetting(const QString &key, const QVariant &value);
 
+    // Whether the mouse itself just moved. Things scrolling under a mouse that's
+    // lying still also cause hover events, and must not count as pointing.
+    Q_INVOKABLE bool pointing() const;
+
     Q_INVOKABLE QString addToSteam();
     Q_INVOKABLE void keepAwake(bool on);
     Q_INVOKABLE QString urlToPath(const QUrl &url) const;
@@ -65,5 +70,6 @@ private:
     int m_revision = 0;
     QTimer m_cursorTimer;
     QPointF m_lastMouse;
+    QElapsedTimer m_moved;
     QPointer<QWindow> m_window;
 };

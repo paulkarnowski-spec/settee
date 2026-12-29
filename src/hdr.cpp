@@ -28,6 +28,39 @@ double Hdr::targetPeak() const
     return m_screen.peak >= 250 ? qMin(m_screen.peak, 10000.0) : 1000.0;
 }
 
+QString Hdr::explanation() const
+{
+    if (m_output)
+        return tr("The screen is being sent HDR10, 10 bits per colour. Highlights are fitted to %1 nits.").arg(qRound(targetPeak()));
+    QString why;
+    if (!m_backend)
+        why = tr("HDR output isn't available on this system.");
+    else if (m_mode == "off")
+        why = tr("HDR is off in Settee's settings.");
+    else if (m_busy)
+        why = tr("The screen is changing to HDR.");
+    else if (m_screen.enabled)
+        why = tr("Windows has HDR on, but gave Settee an ordinary window.");
+    else if (!m_screen.supported)
+        why = tr("Windows says this screen doesn't support HDR.");
+    else if (m_refused)
+        why = tr("Windows couldn't turn HDR on for this screen.");
+    else if (m_mode == "follow")
+        why = tr("HDR is off in Windows, and Settee is set to do the same.");
+    else if (!m_fullscreen)
+        why = tr("Settee only turns HDR on in full screen.");
+    return tr("Converted for an ordinary screen.") + (why.isEmpty() ? QString() : ' ' + why);
+}
+
+QString Hdr::screenInfo() const
+{
+    QString s = m_screen.enabled ? tr("HDR is on in Windows.")
+        : m_screen.supported ? tr("Supports HDR, which is off in Windows.") : tr("No HDR support reported.");
+    if (m_screen.peak > 0)
+        s += ' ' + tr("Reports a peak brightness of %1 nits.").arg(qRound(m_screen.peak));
+    return s;
+}
+
 void Hdr::setMode(const QString &m)
 {
     if (m == m_mode)
@@ -57,6 +90,7 @@ void Hdr::setFullscreen(bool f)
     if (f == m_fullscreen)
         return;
     m_fullscreen = f;
+    emit changed();
     evaluate();
 }
 
@@ -115,6 +149,7 @@ void Hdr::evaluate()
 void Hdr::beginSwitch()
 {
     m_busy = true;
+    emit changed();
     emit switching(true);
     if (!m_backend->enable(m_window, true)) {
         m_refused = true;
@@ -145,6 +180,7 @@ void Hdr::endSwitch()
     if (!m_busy)
         return;
     m_busy = false;
+    emit changed();
     emit switching(false);
 }
 

@@ -78,7 +78,7 @@ FocusScope {
                     MouseArea {
                         anchors.fill: parent
                         hoverEnabled: true
-                        onPositionChanged: if (app.inputMode === "mouse") list.currentIndex = opt.index
+                        onPositionChanged: if (app.pointing()) list.currentIndex = opt.index
                         onClicked: { list.currentIndex = opt.index; list.pick() }
                     }
                 }

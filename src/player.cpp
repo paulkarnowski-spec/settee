@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QLocale>
 #include <QStandardPaths>
 #include <cmath>
 #include <stdexcept>
@@ -307,31 +308,66 @@ void Player::command(const QStringList &args)
     mpv_command_async(m_mpv.get(), 0, argv.data());
 }
 
-QString Player::mediaInfo() const
+QVariantList Player::mediaDetails() const
 {
-    QStringList parts;
-    const int h = get("video-params/h").toInt();
-    if (h) {
-        parts << QString("%1 × %2").arg(get("video-params/w").toInt()).arg(h);
-        parts << get("video-format").toString().toUpper();
-        const QString gamma = get("video-params/gamma").toString();
-        int dolby = 0;
+    QVariantList out;
+    auto add = [&](const QString &label, QStringList parts) {
+        parts.removeAll(QString());
+        if (!parts.isEmpty())
+            out << QVariantMap{{"label", label}, {"detail", parts.join("  ·  ")}};
+    };
+    auto rate = [&](const char *p) {
+        const double b = get(p).toDouble();
+        return b <= 0 ? QString() : b < 1e6 ? tr("%1 kbit/s").arg(qRound(b / 1000)) : tr("%1 Mbit/s").arg(b / 1e6, 0, 'f', 1);
+    };
+    auto track = [&](const QString &type) {
         for (const auto &t : m_tracks)
-            if (t.toMap()["type"] == "video" && t.toMap()["selected"].toBool())
-                dolby = t.toMap()["dolby-vision-profile"].toInt();
-        if (dolby) parts << tr("Dolby Vision profile %1").arg(dolby);
-        else if (gamma == "pq") parts << "HDR10";
-        else if (gamma == "hlg") parts << "HLG";
+            if (t.toMap()["type"] == type && t.toMap()["selected"].toBool())
+                return t.toMap();
+        return QVariantMap();
+    };
+
+    if (const int h = get("video-params/h").toInt()) {
         const double fps = get("container-fps").toDouble();
-        if (fps > 0)
-            parts << QString::number(fps, 'f', std::abs(fps - std::round(fps)) < 0.01 ? 0 : 3) + " fps";
+        add(tr("Picture"), {QString("%1 × %2").arg(get("video-params/w").toInt()).arg(h),
+            fps > 0 ? QString::number(fps, 'f', std::abs(fps - std::round(fps)) < 0.01 ? 0 : 3) + " fps" : QString(),
+            rate("video-bitrate")});
+
+        const QString gamma = get("video-params/gamma").toString();
+        QString format = gamma == "pq" ? "HDR10" : gamma == "hlg" ? "HLG" : tr("Standard (SDR)");
+        if (const int dolby = track("video")["dolby-vision-profile"].toInt())
+            format = tr("Dolby Vision profile %1").arg(dolby);
+        // With hardware decoding the plain name only says which API it came from.
+        QString pixels = get("video-params/hw-pixelformat").toString();
+        if (pixels.isEmpty())
+            pixels = get("video-params/pixelformat").toString();
+        const int bits = pixels.contains("p12") || pixels.contains("p012") ? 12
+            : pixels.contains("p10") || pixels.contains("p010") || pixels.contains("p210") ? 10 : 8;
+        add(tr("Colour"), {format, tr("%1-bit").arg(bits), get("video-params/primaries").toString().toUpper()});
+
+        if (gamma == "pq" || gamma == "hlg") {
+            const double peak = get("video-params/max-luma").toDouble(), cll = get("video-params/max-cll").toDouble();
+            add(tr("Made for"), {peak > 0 && peak < 10000 ? tr("Screens up to %1 nits").arg(qRound(peak)) : tr("Brightness not stated in the file"),
+                                 cll > 0 ? tr("brightest point %1 nits").arg(qRound(cll)) : QString()});
+        }
         const QString hw = get("hwdec-current").toString();
-        parts << (hw.isEmpty() || hw == "no" ? tr("software decoding") : hw);
+        add(tr("Video format"), {get("video-codec").toString(),
+            hw.isEmpty() || hw == "no" ? tr("decoded by the processor") : tr("decoded by the graphics card (%1)").arg(hw)});
     }
-    const QString codec = get("audio-codec-name").toString();
-    if (!codec.isEmpty())
-        parts << codec.toUpper() + " " + get("audio-params/channels").toString();
-    return parts.join("  ·  ");
+    if (!track("audio").isEmpty()) {
+        const int hz = get("audio-params/samplerate").toInt();
+        add(tr("Sound"), {get("audio-codec").toString(), get("audio-params/hr-channels").toString(),
+                          hz ? QString("%1 kHz").arg(hz / 1000.0) : QString(), rate("audio-bitrate")});
+        const QString sent = get("audio-out-params/format").toString();
+        if (!sent.isEmpty())
+            add(tr("Sound output"), {sent.startsWith("spdif") ? tr("Passed to the receiver untouched") : tr("Decoded by Settee"),
+                                     get("audio-out-params/hr-channels").toString()});
+    }
+    const double size = get("file-size").toDouble();
+    add(tr("File"), {current()["title"].toString(), get("file-format").toString(),
+                     size > 0 ? QLocale().formattedDataSize(qint64(size)) : QString()});
+    add(tr("Location"), {current()["url"].toString()});
+    return out;
 }
 
 void Player::drainEvents()

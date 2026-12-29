@@ -211,6 +211,11 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
   started by mpv's first `pause` notification, and took focus while hidden and disabled.
 - **Thumbnails drawn as one flat colour**, caused by `mipmap` in `RoundedImage.qml`.
 
+- **Side menus jumping and changing the volume** (found on the owner's PC). Rows scrolling
+  under a still mouse count as hovering, so hover handlers must ask `app.pointing()`, and
+  lists only follow the selection for keys and pads. `--automation` has `move:x,y`,
+  `click` and `wheel:n` to test this.
+
 ### Test traps
 - In a container with software OpenGL, mpv 0.37 often draws nothing but black. Stock
   `mpv --vo=gpu --gpu-sw=yes` does the same, so it isn't Settee.
@@ -274,6 +279,9 @@ The owner's TV is a Samsung UE55KS7000 (2016, 4K, sold as 1000 nits or more). HD
 PC needs "HDMI UHD Color" on for that HDMI port. One review says these sets need HDR10
 metadata to reach full brightness, which Settee can't send yet, so compare against
 another player.
+
+The Windows build runs on the owner's PC. HDR there isn't confirmed yet; "About this file"
+in the player's options menu says whether it's on, and why not.
 
 1. **Test on the owner's PC and TV**: an HDR film (does the TV report HDR, does it switch
    back?), a real controller, Add to Steam and launching from Big Picture, a network

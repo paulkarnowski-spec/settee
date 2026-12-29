@@ -4,7 +4,7 @@ import QtQuick
 FocusScope {
     id: page
     property bool controls: false
-    property string panel: ""    // "", "sub", "audio", "queue" or "more"
+    property string panel: ""    // "", "sub", "audio", "queue", "more", or its "chapters" and "info"
     readonly property bool audioOnly: core.active && !core.hasVideo && !core.buffering
     readonly property bool still: core.current.kind === 3
     readonly property bool shown: controls || audioOnly || (core.paused && !still)
@@ -28,13 +28,15 @@ FocusScope {
         commit.restart()
         hide.restart()
     }
-    function openPanel(name) {
+    function openPanel(name, startAt) {
         panel = name
         controls = true
         rows.rows = panelRows()
-        rows.reset()
+        rows.reset(startAt)
         rows.forceActiveFocus()
     }
+    readonly property var submenus: ({ chapters: qsTr("Chapters"), info: qsTr("About this file") })
+    function backFromPanel() { submenus[panel] ? openPanel("more", submenus[panel]) : closePanel() }
     function closePanel() {
         const from = panel
         panel = ""
@@ -50,7 +52,11 @@ FocusScope {
         target: core
         function onCurrentChanged() { page.scrub = -1; commit.stop(); page.panel = ""; page.show(playButton) }
         function onPausedChanged() { page.show() }
-        function onTracksChanged() { if (page.panel) rows.rows = page.panelRows() }
+        function onTracksChanged() { if (page.panel) page.refresh() }
+    }
+    Connections {
+        target: hdr
+        function onChanged() { if (page.panel === "info") page.refresh() }
     }
     // Lift plain-text subtitles clear of the controls.
     onShownChanged: if (core.active) core.set("sub-pos", shown ? 74 : 100)
@@ -82,7 +88,7 @@ FocusScope {
             else single.restart()
         }
         onDoubleClicked: { single.stop(); root.toggleFullscreen() }
-        onWheel: w => { core.setVolume(core.volume + (w.angleDelta.y > 0 ? 5 : -5)); root.showVolume() }
+        onWheel: w => { if (page.panel) return; core.setVolume(core.volume + (w.angleDelta.y > 0 ? 5 : -5)); root.showVolume() }
         Timer { id: single; interval: 220; onTriggered: core.togglePause() }
     }
 
@@ -244,11 +250,19 @@ FocusScope {
         visible: x < parent.width
         color: "#f5151b21"
         Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-        MouseArea { anchors.fill: parent; hoverEnabled: true }
+        MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onWheel: {} } // nothing gets through to the video
+        PillButton {
+            id: panelBack
+            x: 40 * Theme.u; y: 50 * Theme.u
+            icon: "back"
+            visible: !!page.submenus[page.panel]
+            activeFocusOnTab: false
+            onClicked: page.backFromPanel()
+        }
         Text {
             id: panelTitle
-            x: 54 * Theme.u; y: 60 * Theme.u
-            text: ({ sub: qsTr("Subtitles"), audio: qsTr("Audio"), queue: qsTr("Up next"), more: qsTr("Picture and playback") })[page.panel] || ""
+            x: (panelBack.visible ? 130 : 54) * Theme.u; y: 60 * Theme.u
+            text: page.submenus[page.panel] || ({ sub: qsTr("Subtitles"), audio: qsTr("Audio"), queue: qsTr("Up next"), more: qsTr("Picture and playback") })[page.panel] || ""
             color: Theme.text
             font.pixelSize: 40 * Theme.u
             font.weight: Font.Bold
@@ -327,12 +341,21 @@ FocusScope {
             const looping = loop === "inf" || loop === true
             r.push({ label: qsTr("Repeat this file"), on: looping, run: () => put("loop-file", looping ? "no" : "inf") })
             if (core.chapters.length > 1) {
-                r.push({ header: qsTr("Chapters") })
-                core.chapters.forEach((c, n) => r.push({ label: c.title || qsTr("Chapter %1").arg(n + 1), detail: Theme.time(c.time), run: () => { core.seekTo(c.time); closePanel() } }))
+                r.push({ label: submenus.chapters, value: String(core.chapters.length), opens: true, run: () => openPanel("chapters") })
             }
-            const info = core.mediaInfo()
-            const range = !core.hdrVideo ? "" : hdr.output ? qsTr("Shown in HDR") : qsTr("HDR, converted for an ordinary screen")
-            if (info) r.push({ header: qsTr("About this file") }, { label: info, detail: range })
+            r.push({ label: submenus.info, opens: true, run: () => openPanel("info") })
+        } else if (panel === "chapters") {
+            const now = core.get("chapter")
+            core.chapters.forEach((c, n) => r.push({ label: c.title || qsTr("Chapter %1").arg(n + 1), detail: Theme.time(c.time), on: n === now,
+                                                     run: () => { core.seekTo(c.time); closePanel() } }))
+        } else if (panel === "info") {
+            const add = (label, detail) => { if (detail) r.push({ label: label, detail: detail, full: true }) }
+            if (core.hasVideo) {
+                add(core.hdrVideo ? qsTr("HDR: %1").arg(hdr.output ? qsTr("on") : qsTr("not showing")) : qsTr("HDR"),
+                    core.hdrVideo ? hdr.explanation : qsTr("This isn't an HDR video."))
+                if (hdr.offered) add(qsTr("Screen"), hdr.screenInfo)
+            }
+            for (const d of core.mediaDetails()) add(d.label, d.detail)
         }
         return r
     }
@@ -342,7 +365,7 @@ FocusScope {
         const k = e.key, step = app.setting("seekStep", 10)
         e.accepted = true
         if (Theme.isBack(k)) {
-            if (panel) closePanel()
+            if (panel) backFromPanel()
             else if (controls && !core.paused && !audioOnly) { controls = false; forceActiveFocus() }
             else core.stop()
         }

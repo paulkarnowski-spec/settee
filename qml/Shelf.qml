@@ -33,9 +33,9 @@ Column {
         rightMargin: Theme.margin
         preferredHighlightBegin: Theme.margin
         preferredHighlightEnd: width - Theme.margin
-        highlightRangeMode: ListView.ApplyRange
+        highlightRangeMode: app.inputMode === "mouse" ? ListView.NoHighlightRange : ListView.ApplyRange
         highlightMoveDuration: 220
-        highlightFollowsCurrentItem: true
+        highlightFollowsCurrentItem: app.inputMode !== "mouse" // it has a wheel for that
         cacheBuffer: 2000
         delegate: Item {
             id: cell
@@ -54,7 +54,7 @@ Column {
                 anchors.fill: parent
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onPositionChanged: if (app.inputMode === "mouse") { list.currentIndex = cell.index; list.forceActiveFocus() }
+                onPositionChanged: if (app.pointing()) { list.currentIndex = cell.index; list.forceActiveFocus() }
                 onClicked: m => m.button === Qt.RightButton ? shelf.menuRequested(cell.modelData) : shelf.activated(cell.modelData)
             }
         }

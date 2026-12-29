@@ -67,7 +67,7 @@ public:
     Q_INVOKABLE void set(const QString &property, const QVariant &value);
     Q_INVOKABLE QVariant get(const QString &property) const;
     Q_INVOKABLE void command(const QStringList &args);
-    Q_INVOKABLE QString mediaInfo() const;
+    Q_INVOKABLE QVariantList mediaDetails() const; // { label, detail }
 
     // Called by the renderer: mpv drops the video track if a file is loaded
     // before anything can draw it. Called again when the window is remade.

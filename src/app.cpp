@@ -250,6 +250,8 @@ void App::setInputMode(const QString &m)
     }
 }
 
+bool App::pointing() const { return m_inputMode == "mouse" && m_moved.isValid() && m_moved.elapsed() < 50; }
+
 void App::updateCursor()
 {
     if (m_cursorHidden)
@@ -270,6 +272,7 @@ bool App::eventFilter(QObject *o, QEvent *e)
             const QPointF p = static_cast<QMouseEvent *>(e)->globalPosition();
             if ((p - m_lastMouse).manhattanLength() > 3) {
                 m_lastMouse = p;
+                m_moved.start();
                 setInputMode("mouse");
                 m_cursorTimer.start();
             }

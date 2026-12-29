@@ -16,6 +16,8 @@ class Hdr : public QObject
     Q_PROPERTY(bool output READ output NOTIFY changed)       // what's on screen now is HDR10
     Q_PROPERTY(bool supported READ supported NOTIFY changed) // this screen can do HDR
     Q_PROPERTY(bool offered READ offered CONSTANT)           // this platform can do HDR
+    Q_PROPERTY(QString explanation READ explanation NOTIFY changed) // what an HDR video looks like now, and why
+    Q_PROPERTY(QString screenInfo READ screenInfo NOTIFY changed)
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY changed) // auto, follow, off
     Q_PROPERTY(double peak READ peak WRITE setPeak NOTIFY changed)  // nits; 0 asks the screen
 public:
@@ -44,6 +46,8 @@ public:
     bool offered() const { return m_backend != nullptr; }
     QString mode() const { return m_mode; }
     double peak() const { return m_peak; }
+    QString explanation() const;
+    QString screenInfo() const;
     double targetPeak() const; // what mpv should aim for
     bool wantsSurface() const { return m_wantsSurface; }
 

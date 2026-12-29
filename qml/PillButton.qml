@@ -41,7 +41,7 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        onPositionChanged: if (app.inputMode === "mouse") b.forceActiveFocus()
+        onPositionChanged: if (app.pointing()) b.forceActiveFocus()
         onClicked: { b.forceActiveFocus(); b.clicked() }
     }
 }

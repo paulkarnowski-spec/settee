@@ -17,6 +17,7 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QMetaEnum>
+#include <QMouseEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
@@ -100,6 +101,26 @@ static void runAutomation(QString script, App *app, QQuickWindow *window)
             const QString f = s.mid(5);
             const bool ok = window->grabWindow().save(f);
             fprintf(stderr, "%s %s\n", ok ? "saved" : "FAILED to save", qPrintable(f));
+        } else if (s.startsWith("move:") || s.startsWith("wheel:") || s == "click") {
+            // "move:0.5,0.9" as fractions of the window; "wheel:-3" in notches, down.
+            // "click" is at the last place moved to.
+            static QPointF at;
+            if (s[0] == 'm') {
+                const QStringList xy = s.mid(5).split(',');
+                at = QPointF(xy.value(0).toDouble() * window->width(), xy.value(1).toDouble() * window->height());
+                QMouseEvent e(QEvent::MouseMove, at, window->mapToGlobal(at), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &e);
+            } else if (s[0] == 'c') {
+                for (const auto t : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                    QMouseEvent e(t, at, window->mapToGlobal(at), Qt::LeftButton,
+                                  t == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+                    QCoreApplication::sendEvent(window, &e);
+                }
+            } else {
+                QWheelEvent e(at, window->mapToGlobal(at), {}, {0, int(120 * s.mid(6).toDouble())}, Qt::NoButton,
+                              Qt::NoModifier, Qt::NoScrollPhase, false);
+                QCoreApplication::sendEvent(window, &e);
+            }
         } else if (s == "quit") {
             QCoreApplication::quit();
             return;
