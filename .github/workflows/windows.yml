@@ -22,7 +22,7 @@ jobs:
           update: true
           pacboy: >-
             gcc:p cmake:p ninja:p pkgconf:p qt6-base:p qt6-declarative:p qt6-shadertools:p
-            qt6-tools:p mpv:p SDL2:p ffmpeg:p python-pillow:p
+            qt6-tools:p mpv:p SDL2:p ffmpeg:p python-pillow:p nsis:p
       - name: Versions
         run: pacman -Q | grep -E 'ucrt-x86_64-(mpv|qt6-base|qt6-declarative|SDL2|libplacebo|gcc) '
       - name: Build
@@ -32,7 +32,9 @@ jobs:
       - name: Unit tests
         run: ctest --test-dir build -j4 --output-on-failure
       - name: Package
-        run: packaging/windows-bundle.sh build dist/Settee
+        run: |
+          packaging/windows-bundle.sh build dist/Settee
+          packaging/windows-installer.sh dist/Settee release
       - name: Test clips
         run: tests/make_clips.sh shots
       # Without MSYS2 on the path, so that a missing DLL shows up.
@@ -71,6 +73,38 @@ jobs:
           Set-Content "$s\p-simhdr\settings.ini" "[ui]`nhdrPeak=10000"
           Play simhdr "wait:9000;shot:$s\simhdr.png;Menu;wait:900;shot:$s\simhdr-panel.png;quit" @("$s\hdr.mkv")
           if ($bad) { exit 1 }
+      - name: Install, upgrade, run and uninstall
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+          $setup = (Get-Item release\*-setup.exe).FullName
+          $dir = "$env:LOCALAPPDATA\Programs\Settee"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Settee"
+          $link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Settee.lnk"
+          function Run($exe, $a) {
+            $p = Start-Process $exe $a -PassThru; $null = $p.Handle
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "$exe hung" }
+            $p.ExitCode
+          }
+          function Need($ok, $what) { if ($ok) { "ok    $what" } else { throw "FAIL  $what" } }
+          Need ((Run $setup "/S") -eq 0) "installs"
+          Need ((Test-Path $link) -and (Get-ItemProperty $key).DisplayVersion) "is in the Start menu and the list of apps"
+          $want = (Get-ChildItem dist\Settee -Recurse -File).Count + 1
+          Need ((Get-ChildItem $dir -Recurse -File).Count -eq $want) "installs every file ($want)"
+          Set-Content "$dir\mine.txt" "not Settee's"
+          $open = Start-Process "$dir\settee.exe" @("--profile", "$PWD\shots\p-open", "--automation", "wait:20000;quit") -PassThru
+          Start-Sleep 4
+          Need ((Run $setup "/S") -eq 2) "refuses while Settee is open"
+          Need (-not $open.HasExited) "leaves the open one alone"
+          $null = $open.WaitForExit(40000)
+          Need ((Run $setup "/S") -eq 0) "installs over itself"
+          Need ((Get-ChildItem $dir -Recurse -File).Count -eq $want + 1) "has every file after upgrading"
+          Need ((Run "$dir\settee.exe" @("--profile", "$PWD\shots\p-inst", "--automation", "`"wait:1500;shot:$PWD\shots\installed.png;quit`"")) -eq 0) "runs once installed"
+          Need (Test-Path shots\installed.png) "draws once installed"
+          $null = Run "$dir\uninstall.exe" "/S"
+          for ($i = 0; $i -lt 30 -and (Test-Path $key); $i++) { Start-Sleep 1 }
+          Need (-not (Test-Path $key) -and -not (Test-Path $link)) "uninstalls"
+          Need (((Get-ChildItem $dir -Recurse).Name -join ",") -eq "mine.txt") "removes its own files and nothing else"
       - name: Check the pictures
         if: always()
         run: python tests/check_shots.py shots
@@ -85,3 +119,29 @@ jobs:
         with:
           name: Settee-windows-x64
           path: dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Settee-setup
+          path: release/*-setup.exe
+
+  # Pushing a tag such as v0.1.0 publishes a release, once everything above has passed.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          test -f "files/Settee-setup/Settee-$v-setup.exe" # the tag must match CMakeLists.txt
+          (cd files/Settee-windows-x64 && zip -qr "../Settee-$v-windows-x64.zip" Settee)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Settee $v" --notes-file "packaging/notes/$v.md" \
+            "files/Settee-setup/Settee-$v-setup.exe" "files/Settee-$v-windows-x64.zip"

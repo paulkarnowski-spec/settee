@@ -20,5 +20,18 @@ while :; do
     | awk -v p="$MINGW_PREFIX/bin/" 'index($3, p) == 1 { print $3 }' | sort -u | xargs -r cp -n -t "$out" || true
   [ "$(ls "$out" | wc -l)" = "$before" ] && break
 done
+# The licences of everything that was gathered, and which versions they were.
+mkdir "$out/licenses"
+cp assets/fonts/*OFL.txt assets/fonts/*LICENSE.txt "$out/licenses/"
+find "$out" -name '*.dll' -printf '%f\n' | sort -u | while read -r f; do
+  find "$MINGW_PREFIX/bin" "$MINGW_PREFIX/share/qt6" -name "$f" -print -quit
+done | xargs pacman -Qqo | sort -u > "$out/licenses/packages"
+while read -r p; do
+  l=$MINGW_PREFIX/share/licenses/${p#"$MINGW_PACKAGE_PREFIX-"}
+  if [ -d "$l" ]; then cp -r "$l" "$out/licenses/"; else echo "no licence folder: $p"; fi
+done < "$out/licenses/packages"
+{ echo "Settee includes these MSYS2 packages (source: https://packages.msys2.org)"
+  xargs pacman -Q < "$out/licenses/packages"; } > "$out/licenses/PACKAGES.txt"
+rm "$out/licenses/packages"
 ls "$out" "$out/qml/QtQuick"
 du -sh "$out"

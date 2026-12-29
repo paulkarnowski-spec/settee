@@ -296,4 +296,9 @@ set it when automating those). Not reported yet: switching back afterwards, hard
    back?), a real controller, Add to Steam and launching from Big Picture, a network
    share with a password, and DLNA playback.
 2. Walk through every page, panel and dialog in the "unconfirmed" list with `--automation`.
-3. Fix what turns up, then write the README and tag 0.1.0.
+3. Fix what turns up, and write a README.
+
+**To release:** raise the version in `CMakeLists.txt`, write `packaging/notes/<version>.md`,
+merge to main, then push a tag such as `v0.1.1`. The Windows workflow tests the build and
+the installer (`packaging/settee.nsi`, NSIS, per user, unsigned) and then publishes both
+the installer and a zip as a GitHub release.
