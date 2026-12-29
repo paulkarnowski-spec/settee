@@ -56,6 +56,11 @@ jobs:
             Select-String -Path "$s\$name-mpv.log" -Pattern '\]\[[ef]\]\[' | ForEach-Object Line
           }
           Play home "wait:1500;shot:$s\home.png;Up;Up;Up;wait:300;Select;wait:4500;shot:$s\settings.png;Back;wait:800;shot:$s\home2.png;quit" @()
+          $env:SETTEE_SIMULATE_POWER = "1" # never the real thing here
+          Play sleep "wait:1500;Up;Up;Up;Right;Select;wait:400;Down;Select;wait:900;quit" @()
+          Play shutdown "wait:1500;Up;Up;Up;Right;Select;wait:400;Down;Down;Select;wait:9000;shot:$s\still-running.png;quit" @()
+          foreach ($n in "sleep", "shutdown") { if (-not (Select-String -Quiet "$s\$n.log" -Pattern "simulated ${n}: right 1")) { Write-Host "::error::$n was not asked for"; $bad = $true } }
+          if (Test-Path "$s\still-running.png") { Write-Host "::error::Settee stayed open after shutting down"; $bad = $true }
           Play thumbs "wait:1000;Select;wait:9000;shot:$s\thumbs.png;quit" @()
           Get-ChildItem "$s\p-thumbs\cache\thumbnails" -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Length)" }
           Get-ChildItem "$s\thumbs-mpv.log.thumb*" | ForEach-Object { "-- $($_.Name)"; Get-Content $_ | Select-String '\]\[[wefiv]\]\[(cplayer|vo|vf|image|ffmpeg|lavfi|vd)' | Select-Object -Last 25 | ForEach-Object Line }

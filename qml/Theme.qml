@@ -34,7 +34,7 @@ QtObject {
         "music": "\ue122", "image": "\ue0f6", "hard-drive": "\ue0ed", "network": "\ue125",
         "server": "\ue153", "settings": "\ue154", "captions": "\ue3a4", "audio": "\ue55a",
         "volume": "\ue1ab", "muted": "\ue1ac", "queue": "\ue2e2", "x": "\ue1b2", "back": "\ue048",
-        "house": "\ue0f5", "monitor": "\ue11d", "download": "\ue0b2", "plus": "\ue13d", "link": "\ue102",
+        "house": "\ue0f5", "monitor": "\ue11d", "moon": "\ue11e", "download": "\ue0b2", "plus": "\ue13d", "link": "\ue102",
         "check": "\ue06c", "right": "\ue06f", "left": "\ue06e", "delete": "\ue0ae", "shift": "\ue1e4",
         "space": "\ue3dd", "maximize": "\ue112", "power": "\ue140", "clock": "\ue087",
         "folder-plus": "\ue0d9", "trash": "\ue18e", "grid": "\ue0ff", "list": "\ue106",

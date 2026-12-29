@@ -44,6 +44,12 @@ public:
 
     Q_INVOKABLE QString addToSteam();
     Q_INVOKABLE void keepAwake(bool on);
+    // Sleeping and shutting down the computer. Either may be refused: powerFailed() says so.
+    // With SETTEE_SIMULATE_POWER set they are offered, but only written to the log.
+    Q_INVOKABLE bool canSleep() const;
+    Q_INVOKABLE bool canShutDown() const;
+    Q_INVOKABLE void sleepComputer();
+    Q_INVOKABLE void shutDownComputer();
     Q_INVOKABLE QString urlToPath(const QUrl &url) const;
 
     void setWindow(QWindow *w);
@@ -56,6 +62,7 @@ signals:
     void sharesChanged();
     void inputModeChanged();
     void settingsChanged();
+    void powerFailed(const QString &message);
     void shareChecked(bool ok, const QString &message);
     void openRequested(const QStringList &targets);
 

@@ -31,6 +31,13 @@ Window {
             { label: qsTr("Quit"), icon: "power", run: () => Qt.quit() },
             { label: qsTr("Stay"), icon: "back", run: () => {} }])
     }
+    function askPower() {
+        const o = [{ label: qsTr("Quit Settee"), icon: "x", run: () => Qt.quit() }]
+        if (app.canSleep()) o.push({ label: qsTr("Sleep"), icon: "moon", run: () => app.sleepComputer() })
+        if (app.canShutDown()) o.push({ label: qsTr("Shut down the computer"), icon: "power", run: () => app.shutDownComputer() })
+        o.push({ label: qsTr("Cancel"), icon: "back", run: () => {} })
+        root.choose(qsTr("Power"), "", o)
+    }
     function choose(title, text, options) { dialog.ask(title, text, options) }
     function toggleFullscreen() { visibility = visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen }
     function languageName(code) {
@@ -127,6 +134,7 @@ Window {
         // The first list of places arrives just after the window does.
         function onPlacesChanged() { if (!root.touched && root.screen === "home") root.focusScreen() }
         function onSettingsChanged() { root.applySettings() }
+        function onPowerFailed(message) { root.toast(message) }
         function onShareChecked(ok, message) {
             if (!prompt.open) return
             prompt.busy = false

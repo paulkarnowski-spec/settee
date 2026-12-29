@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStorageInfo>
@@ -13,6 +14,7 @@
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <wincred.h>
+#include <powrprof.h>
 #endif
 
 App::App(const QString &configDir, bool bigPicture, QObject *parent)
@@ -189,6 +191,91 @@ void App::setSetting(const QString &key, const QVariant &value)
     m_settings.setValue("ui/" + key, value);
     ++m_revision;
     emit settingsChanged();
+}
+
+static bool simulatePower() { return qEnvironmentVariableIsSet("SETTEE_SIMULATE_POWER"); }
+
+#ifdef Q_OS_WIN
+// Everyone has this right by default, but a program has to switch it on.
+static bool allowPowerChanges()
+{
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token))
+        return false;
+    TOKEN_PRIVILEGES p{};
+    p.PrivilegeCount = 1;
+    p.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+    const bool ok = LookupPrivilegeValueW(nullptr, L"SeShutdownPrivilege", &p.Privileges[0].Luid)
+        && AdjustTokenPrivileges(token, FALSE, &p, 0, nullptr, nullptr)
+        && GetLastError() == ERROR_SUCCESS; // it "succeeds" even when it did nothing
+    CloseHandle(token);
+    return ok;
+}
+#endif
+
+bool App::canSleep() const
+{
+    if (simulatePower())
+        return true;
+#ifdef Q_OS_WIN
+    return IsPwrSuspendAllowed();
+#else
+    return canShutDown();
+#endif
+}
+
+bool App::canShutDown() const
+{
+#ifdef Q_OS_WIN
+    return true;
+#else
+    return simulatePower() || !QStandardPaths::findExecutable("systemctl").isEmpty();
+#endif
+}
+
+void App::sleepComputer()
+{
+    // The call returns only once the computer has woken, so let the menu close first.
+    QTimer::singleShot(300, this, [this] {
+        bool ok = true;
+#ifdef Q_OS_WIN
+        ok = allowPowerChanges();
+        if (simulatePower())
+            qInfo("simulated sleep: right %d, supported %d", ok, int(IsPwrSuspendAllowed()));
+        else
+            ok = ok && SetSuspendState(FALSE, FALSE, FALSE);
+#else
+        if (simulatePower())
+            qInfo("simulated sleep");
+        else
+            ok = QProcess::startDetached("systemctl", {"suspend"});
+#endif
+        if (!ok)
+            emit powerFailed(tr("The computer wouldn't go to sleep."));
+    });
+}
+
+void App::shutDownComputer()
+{
+    QTimer::singleShot(300, this, [this] {
+        bool ok = true;
+#ifdef Q_OS_WIN
+        ok = allowPowerChanges();
+        if (simulatePower())
+            qInfo("simulated shutdown: right %d", ok);
+        else // not forced: Windows still asks about unsaved work in other programs
+            ok = ok && ExitWindowsEx(EWX_POWEROFF, SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED);
+#else
+        if (simulatePower())
+            qInfo("simulated shutdown");
+        else
+            ok = QProcess::startDetached("systemctl", {"poweroff"});
+#endif
+        if (ok)
+            QCoreApplication::quit(); // tidily, which also gives the screen's HDR setting back
+        else
+            emit powerFailed(tr("The computer wouldn't shut down."));
+    });
 }
 
 QString App::addToSteam()

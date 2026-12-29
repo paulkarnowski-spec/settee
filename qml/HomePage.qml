@@ -63,7 +63,7 @@ FocusScope {
             PillButton {
                 id: power
                 icon: "power"
-                onClicked: root.askQuit()
+                onClicked: root.askPower()
                 Keys.onDownPressed: home.firstFocus()
             }
         }
