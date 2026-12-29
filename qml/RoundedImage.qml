@@ -13,7 +13,7 @@ Item {
         asynchronous: true
         visible: false
         smooth: true
-        mipmap: true
+        mipmap: false
         fillMode: Image.Stretch
         sourceSize.width: String(source).startsWith("http") ? 640 : undefined
     }

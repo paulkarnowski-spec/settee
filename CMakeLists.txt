@@ -14,7 +14,16 @@ if(POLICY CMP0071)
 endif()
 
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
+if(WIN32)
+  # MSYS2's mpv.pc gives a path only MSYS2 programs understand.
+  find_path(MPV_INCLUDE_DIR mpv/render_d3d11.h REQUIRED) # new in mpv 0.42
+  find_library(MPV_LIBRARY NAMES mpv libmpv REQUIRED)
+  add_library(PkgConfig::MPV UNKNOWN IMPORTED)
+  set_target_properties(PkgConfig::MPV PROPERTIES
+    IMPORTED_LOCATION "${MPV_LIBRARY}" INTERFACE_INCLUDE_DIRECTORIES "${MPV_INCLUDE_DIR}")
+else()
+  pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
+endif()
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 
 # Everything without a window lives in a library so that the tests can link it.
