@@ -58,6 +58,13 @@ FocusScope {
                 icon: "settings"
                 onClicked: home.settingsRequested()
                 Keys.onDownPressed: home.firstFocus()
+                KeyNavigation.right: power
+            }
+            PillButton {
+                id: power
+                icon: "power"
+                onClicked: root.askQuit()
+                Keys.onDownPressed: home.firstFocus()
             }
         }
     }

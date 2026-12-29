@@ -26,6 +26,11 @@ Window {
     // ---- actions used by the pages ----
     function toast(m) { note.show(m) }
     function showVolume() { toast(core.muted ? qsTr("Muted") : qsTr("Volume %1%").arg(Math.round(core.volume))) }
+    function askQuit() {
+        root.choose(qsTr("Quit Settee?"), "", [
+            { label: qsTr("Quit"), icon: "power", run: () => Qt.quit() },
+            { label: qsTr("Stay"), icon: "back", run: () => {} }])
+    }
     function choose(title, text, options) { dialog.ask(title, text, options) }
     function toggleFullscreen() { visibility = visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen }
     function languageName(code) {
@@ -215,9 +220,7 @@ Window {
             else if (k === Qt.Key_VolumeDown || k === Qt.Key_Minus) { core.setVolume(core.volume - 5); volumeNote.restart() }
             else if (k === Qt.Key_VolumeMute || k === Qt.Key_M) { core.toggleMute(); volumeNote.restart() }
             else if (Theme.isBack(k) && root.screen === "home" && !core.active && !e.isAutoRepeat)
-                root.choose(qsTr("Quit Settee?"), "", [
-                    { label: qsTr("Quit"), icon: "power", run: () => Qt.quit() },
-                    { label: qsTr("Stay"), icon: "back", run: () => {} }])
+                root.askQuit()
             else e.accepted = false
         }
         function toggle(e) { if (!e.isAutoRepeat) root.toggleFullscreen() }
