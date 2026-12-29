@@ -144,9 +144,13 @@ QImage Thumbnails::make(const QString &path)
         + QString::number(fi.lastModified().toMSecsSinceEpoch());
     const QString cached = m_cache + '/'
         + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + ".jpg";
-    if (!QFileInfo::exists(cached) && !extract(path, cached))
-        return {};
-    return readScaled(cached); // an empty file marks one that has no picture
+    // Versions up to December 2026 could leave an empty picture for a film that has one.
+    if (QFileInfo(cached).size() == 0) {
+        QFile::remove(cached);
+        if (QFileInfo::exists(cached + ".none") || !extract(path, cached))
+            return {};
+    }
+    return readScaled(cached);
 }
 
 bool Thumbnails::extract(const QString &path, const QString &target, bool hdr)
@@ -163,7 +167,8 @@ bool Thumbnails::extract(const QString &path, const QString &target, bool hdr)
         {"vo-image-outdir", tmp.path().toUtf8()}, {"ao", "null"}, {"aid", "no"}, {"sid", "no"},
         {"hwdec", "no"}, {"frames", "1"}, {"start", "12%"}, {"hr-seek", "no"}, {"untimed", "yes"},
         {"vf", hdr ? "lavfi=[scale=w=480:h=-2,zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,"
-                     "tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p]" : "scale=w=480:h=-2"}, {"ytdl", "no"}, {"load-scripts", "no"}, {"idle", "no"},
+                     "tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p]" : "scale=w=480:h=-2"}, {"ytdl", "no"}, {"load-scripts", "no"},
+        {"idle", "yes"}, // or mpv may quit before it has been given the file
         {"audio-display", "embedded-first"}, {"autoload-files", "no"}, {"vd-lavc-threads", "2"}};
     for (const auto &[k, v] : opts)
         mpv_set_option_string(h, k, v.constData());
@@ -187,10 +192,9 @@ bool Thumbnails::extract(const QString &path, const QString &target, bool hdr)
                     foundHdr |= gamma == "pq" || gamma == "hlg";
                 }
             }
-            if (id == MPV_EVENT_END_FILE || id == MPV_EVENT_SHUTDOWN) {
-                finished = true;
+            finished = id == MPV_EVENT_END_FILE;
+            if (finished || id == MPV_EVENT_SHUTDOWN)
                 break;
-            }
         }
     }
     mpv_terminate_destroy(h);
@@ -198,14 +202,14 @@ bool Thumbnails::extract(const QString &path, const QString &target, bool hdr)
         return false;
     // HDR saved as it stands looks grey and washed out. Do it again, properly;
     // if that fails, the grey one is better than nothing.
-    if (foundHdr && !hdr && extract(path, target, true) && QFileInfo(target).size() > 0)
+    if (foundHdr && !hdr && extract(path, target, true))
         return true;
     const auto files = QDir(tmp.path()).entryInfoList({"*.jpg"}, QDir::Files, QDir::Name);
     if (!files.isEmpty())
         return QFile::copy(files.first().filePath(), target);
-    if (finished) { // no point in trying again until the file changes
-        QFile f(target);
-        return f.open(QIODevice::WriteOnly);
+    if (finished && !hdr) { // no picture in it, and no point in trying again until it changes
+        QFile f(target + ".none");
+        (void)f.open(QIODevice::WriteOnly);
     }
     return false;
 }

@@ -216,6 +216,10 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
   lists only follow the selection for keys and pads. `--automation` has `move:x,y`,
   `click` and `wheel:n` to test this.
 
+- **Thumbnails missing for good, now and then.** The thumbnailer's mpv ran with `idle=no`
+  and could quit before being given its file; the empty result was then cached. It now
+  idles, and old empty results are tried again.
+
 ### Test traps
 - In a container with software OpenGL, mpv 0.37 often draws nothing but black. Stock
   `mpv --vo=gpu --gpu-sw=yes` does the same, so it isn't Settee.
