@@ -16,6 +16,7 @@ FocusScope {
     readonly property real at: scrub >= 0 ? scrub : core.position
 
     function show(focusItem) {
+        if (!core.active) return // mpv reports its state at startup, long before there's a video
         controls = true
         hide.restart()
         if (focusItem) focusItem.forceActiveFocus()
@@ -42,7 +43,8 @@ FocusScope {
 
     Timer { id: commit; interval: 280; onTriggered: { core.seekTo(page.scrub); settle.restart() } }
     Timer { id: settle; interval: 700; onTriggered: page.scrub = -1 }
-    Timer { id: hide; interval: 4000; onTriggered: if (!page.panel) { page.controls = false; if (!page.shown) page.forceActiveFocus() } }
+    // Must not fire once the player is gone: taking focus while disabled leaves nothing focused.
+    Timer { id: hide; interval: 4000; onTriggered: if (core.active && !page.panel) { page.controls = false; if (!page.shown) page.forceActiveFocus() } }
 
     Connections {
         target: core
