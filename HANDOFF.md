@@ -284,8 +284,9 @@ PC needs "HDMI UHD Color" on for that HDMI port. One review says these sets need
 metadata to reach full brightness, which Settee can't send yet, so compare against
 another player.
 
-The Windows build runs on the owner's PC. HDR there isn't confirmed yet; "About this file"
-in the player's options menu says whether it's on, and why not.
+The Windows build runs on the owner's PC. HDR works there: "About this
+file" says it's on, and the owner says the picture looks right on the TV. Not reported
+yet: switching back afterwards, hardware decoding, the gamepad and Steam.
 
 1. **Test on the owner's PC and TV**: an HDR film (does the TV report HDR, does it switch
    back?), a real controller, Add to Steam and launching from Big Picture, a network
