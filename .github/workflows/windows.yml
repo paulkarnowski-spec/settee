@@ -1,0 +1,76 @@
+name: Windows
+on:
+  push:
+  workflow_dispatch:
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          pacboy: >-
+            gcc:p cmake:p ninja:p pkgconf:p qt6-base:p qt6-declarative:p qt6-shadertools:p
+            qt6-tools:p mpv:p SDL2:p ffmpeg:p
+      - name: Versions
+        run: pacman -Q | grep -E 'ucrt-x86_64-(mpv|qt6-base|qt6-declarative|SDL2|libplacebo|gcc) '
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          ninja -C build
+      - name: Unit tests
+        run: ctest --test-dir build -j4 --output-on-failure
+      - name: Package
+        run: packaging/windows-bundle.sh build dist/Settee
+      # From here on without MSYS2 on the path, so that a missing DLL shows up.
+      - name: Test clips
+        run: |
+          mkdir -p shots
+          ffmpeg -v error -y -f lavfi -i "testsrc2=s=1280x720:r=24:d=20" -c:v libx264 -preset ultrafast -pix_fmt yuv420p shots/sdr.mkv
+          ffmpeg -v error -y -f lavfi -i "gradients=s=1280x720:r=24:d=20:c0=black:c1=white:n=2:x0=0:y0=0:x1=1279:y1=0:speed=0.00001" -vf format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc:range=tv -c:v ffv1 shots/hdr.mkv
+      - name: Run the packaged player
+        shell: pwsh
+        env:
+          QT_FORCE_STDERR_LOGGING: 1
+        run: |
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+          $s = "$PWD\shots"
+          function Play($name, $script, $media) {
+            $a = @('--fullscreen', '--profile', "$s\p-$name", '--automation', "`"$script`"") + $media
+            $env:SETTEE_MPV_LOG = "$s\$name-mpv.log"
+            $p = Start-Process dist\Settee\settee.exe $a -PassThru -RedirectStandardError "$s\$name.log" -RedirectStandardOutput "$s\$name.out"
+            if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "::error::$name hung"; $script:bad = $true }
+            elseif ($p.ExitCode -ne 0) { Write-Host "::error::$name exited with $($p.ExitCode)"; $script:bad = $true }
+            Write-Host "== $name"; Get-Content "$s\$name.log"
+          }
+          Play home "wait:1500;shot:$s\home.png;Up;Up;Up;wait:300;Select;wait:4500;shot:$s\settings.png;Back;wait:800;shot:$s\home2.png;quit" @()
+          Play sdr "wait:4000;shot:$s\sdr.png;quit" @("$s\sdr.mkv")
+          Play hdr "wait:4000;shot:$s\hdr-on-sdr.png;Menu;wait:900;shot:$s\panel.png;quit" @("$s\hdr.mkv")
+          $env:SETTEE_SIMULATE_HDR = "1"
+          Play simhdr "wait:9000;shot:$s\simhdr.png;Menu;wait:900;shot:$s\simhdr-panel.png;quit" @("$s\hdr.mkv")
+          foreach ($f in 'home','settings','home2','sdr','hdr-on-sdr','panel','simhdr','simhdr-panel') {
+            if (-not (Test-Path "$s\$f.png")) { Write-Host "::error::no $f.png"; $bad = $true }
+          }
+          if ($bad) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-run
+          path: |
+            shots/*.png
+            shots/*.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Settee-windows-x64
+          path: dist
