@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Settee
+GenericName=Media player
+Comment=A gamepad-first media player for the TV
+Exec=settee %U
+Icon=settee
+Terminal=false
+Categories=AudioVideo;Video;Player;Qt;
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;audio/mpeg;audio/flac;audio/ogg;audio/mp4;

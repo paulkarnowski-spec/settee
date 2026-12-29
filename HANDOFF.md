@@ -1,0 +1,273 @@
+# Settee: handoff
+
+Written 29 December 2026, at the end of the first working session. This file is
+meant to be enough on its own: the chat it came from isn't available to you.
+
+**State in one line:** version 0.1.0 compiles and plays video on Linux, but it has
+never been compiled or run on Windows, which is the main target, and there is an
+open bug where keyboard/gamepad focus disappears after moving between pages.
+
+## 1. What it is, who it's for, where it runs
+
+A universal media player with functionality similar to VLC, but with a modern, clean
+interface meant for a TV. What the owner asked for:
+
+- a focus on gamepad control, while staying easy to use with mouse and keyboard
+- local, network and DLNA files
+- reuse of existing open source code wherever possible
+- easy launching from Steam Big Picture
+- a GitHub repo
+
+"Settee" is a placeholder name chosen by Claude. The owner hasn't commented on it.
+
+| Platform | Status |
+|---|---|
+| Windows x64 | Main target (the owner's PC is Windows x64). Windows code is written but **never compiled**. |
+| Linux x64 | Builds and runs. This is where everything below was tested (Ubuntu 24.04, Qt 6.4.2, mpv 0.37, SDL 2.30, software OpenGL under Xvfb). |
+| Steam Deck | Not requested or tested. The code recognises its environment variable. |
+| macOS | Not considered. |
+
+Repo: `https://github.com/paulkarnowski-spec/settee` (private), branch `main`.
+
+## 2. Stack and architecture
+
+C++20, Qt 6 (Qt Quick/QML), libmpv, SDL2, CMake + Ninja.
+
+| Choice | Why |
+|---|---|
+| **libmpv** | Plays practically everything VLC does (FFmpeg underneath), with good subtitles, hardware decoding, and an API made for embedding under a custom interface. |
+| **Qt Quick** | GPU-drawn, animated, scales to any resolution, and has a proper focus system. One codebase for Windows and Linux. |
+| **C++ rather than Python** | Rendering and scanning run on separate threads; Python's lock could cause dropped frames, and packaging is heavier. |
+| **SDL2** | Handles Xbox, PlayStation, Nintendo and Steam Input pads. SDL3 wasn't in the Ubuntu 24.04 repositories. |
+| **Own DLNA client** (about 350 lines) | Only discovery and browsing are needed, and Qt already supplies the networking and XML. |
+
+### How it fits together
+
+```
+SDL pad -> Gamepad --key events--> App::sendKey -> window -> QML focus item
+keyboard / mouse --------------------------------> window -> QML focus item
+
+QML pages --> core  (Player)  --> libmpv --> MpvItem draws frames beneath the QML
+          --> files (Browser) --> disk / UNC share (worker thread) or Dlna (async)
+          --> history, dlna, app (settings, places, shares, Steam)
+image://thumb/<base64url path> --> Thumbnails (one worker thread, own mpv handle)
+```
+
+- C++ objects are exposed to QML as context properties: `app`, `core`, `files`,
+  `dlna`, `history`, `startFullscreen`. QML files reach the main window through its
+  id, `root`.
+- **Input has a single path.** Pad buttons become ordinary Qt key events, so pages
+  only handle keys. `app.inputMode` (`pad`, `keys`, `mouse`) decides which button
+  hints show, whether the cursor shows, and whether the on-screen keyboard appears.
+- **Sizes:** everything is multiplied by `Theme.u`, which is 1 at 1080p.
+- **The play queue is Settee's, not mpv's**, so titles, thumbnails and resume
+  positions stay attached to each item. Opening a file queues its siblings.
+- **Lifetimes:** the mpv handle is a `shared_ptr` also held by the renderer, because
+  the render context must be freed before the core. mpv must not load a file until
+  the render context exists; `Player::setRenderReady()` handles that.
+- **Navigation:** `Main.qml` holds `screen` (`home`, `browser`, `settings`) and
+  `trail` (the folder stack). The player covers whatever is underneath.
+
+### Files
+
+| Path | Purpose |
+|---|---|
+| `src/main.cpp` | Startup, command line, single instance, `--automation` |
+| `src/player.*`, `src/mpvitem.*` | mpv core and queue; OpenGL video surface |
+| `src/browser.*` | List model for any folder, wherever it lives |
+| `src/dlna.*`, `src/didl.*` | SSDP discovery and SOAP browsing; XML parsing |
+| `src/gamepad.*` | SDL to key events, with accelerating repeat |
+| `src/app.*` | Settings, drives, shares, credentials, input mode, cursor, keep-awake |
+| `src/history.*`, `src/media.*` | Resume positions; file types and shared helpers |
+| `src/thumbnails.*` | Local artwork or an extracted frame, cached on disk |
+| `src/steam.*`, `src/vdf.*` | Adds the Steam shortcut and artwork |
+| `qml/` | Interface. `Main.qml` is the window, `Theme.qml` the colours and icons |
+| `tests/` | Qt Test: `tst_vdf`, `tst_dlna`, `tst_history` |
+| `packaging/` | Icon, `.rc`, `.desktop`, `make_art.py` (draws the icon and Steam art) |
+
+### Controls
+
+| Action | Pad | Keyboard |
+|---|---|---|
+| Select | A | Enter |
+| Back | B | Esc / Backspace |
+| Options | Y or Start | F10 / Menu |
+| Play/pause | X | Space |
+| Skip (controls hidden) | Left / Right | Left / Right |
+| Jump 60 s | LT / RT | – |
+| Previous/next file | LB / RB | P / N |
+| Page through a folder | LB / RB | PgUp / PgDn |
+| Previous/next chapter | – | PgUp / PgDn |
+| Volume, mute | Right stick, click it | + / -, M |
+| Show/hide controls | View | I |
+| Subtitles, audio | on-screen buttons | V or S, B or A |
+| Speed | in the options panel | [ and ] |
+| Full screen | – | F / F11 |
+| Open an address | on the home screen | Ctrl+O |
+
+Mouse: click pauses, double-click toggles full screen, wheel changes volume, and
+right-click opens options.
+
+## 3. Features
+
+"Seen working" means confirmed by running it on Linux. "Written" means the code is
+there but nobody has confirmed that it works.
+
+### Done and seen working (Linux)
+- Video playback, with title, seek bar, chapter mark, time and buttons
+- Pause with Select, and Back returning to the home screen
+- Opening a file from the command line
+- Home screen: places, media servers, network actions, clock, button hints
+- DLNA discovery and top-level browsing against a real server (MiniDLNA)
+- Settings page display and movement
+- Button hints switching between keyboard and pad
+- Thumbnail extraction to the disk cache, and saving positions to `history.json`
+
+### Done and covered by unit tests (all three suites passed on their last run)
+- DLNA device, listing and paging code, including dropping non-http addresses
+- Steam's binary VDF: byte-exact round trip, damaged files refused, others' entries kept
+- Resume and "watched" rules, history on disk, title clean-up
+
+### Partly done: written but unconfirmed
+- **Gamepad.** Tests injected key events after the SDL stage. No real or virtual pad
+  has been used.
+- **Everything Windows-only:** `\\server\share` browsing, listing a server's shares,
+  passwords saved in Windows Credential Manager, drive list, keep-awake
+- **Add to Steam:** `--add-to-steam` and the button in Settings. Never run against
+  a real Steam install. Steam must be closed first.
+- Local folder browsing with pictures or list, sorting, paging, options menu
+- DLNA below the top level, DLNA playback, server-supplied subtitles
+- Player side panels: subtitles, audio (night mode, output device), queue, and
+  picture/playback (speed, shape, fill, deinterlace, brightness, repeat, chapters)
+- Continue watching, resuming, autoplay of the next file
+- On-screen keyboard, "Add a network folder", "Open an address", all dialogs
+- Music view with cover art, image viewing, playlists, drag and drop
+- Mouse control, second launch handing its file to the running window
+- Surround passthrough, preferred languages, interface size, web video via yt-dlp
+  (needs yt-dlp installed)
+
+### Planned: not started
+- Windows build in GitHub Actions, and a downloadable package
+- README
+- HDR output (see section 4)
+- Matching the display's refresh rate to the video
+- Disc support: DVD/Blu-ray folders and ISO files
+- Keep-awake on Linux
+- Browsing SMB directly on Linux (shares must be mounted for now)
+- Finding Windows shares automatically (the name has to be typed for now)
+- Search, translations, online subtitle download, casting to other devices
+
+## 4. Decisions, and what was rejected
+
+- **mpv's OpenGL render API, not a native mpv window under a transparent one.** One
+  window means simpler focus and overlay behaviour and the same code on both
+  platforms. The cost is that **HDR is tone-mapped to SDR**. Getting HDR passthrough
+  on Windows probably means the native-window design.
+- **Python/PySide6 rejected** for the threading and packaging reasons in section 2.
+- **Pad input as key events**, rather than separate pad handling on each page.
+- **Shares use the operating system.** Windows opens UNC paths natively, so there is
+  no SMB library. Settee doesn't store passwords.
+- **DLNA addresses must be http(s).** Otherwise a hostile server could point mpv at
+  local files or its special protocols.
+- **Steam's shortcut file is edited directly**, with a `.settee-backup` copy, and only
+  while Steam is closed, because Steam overwrites the file on exit.
+- **Thumbnails use a second mpv handle**, so no FFmpeg tools need shipping. They pause
+  during playback.
+- **No Qt Quick Controls**: few standard controls were needed, and it's less to ship.
+- **MSYS2 (UCRT64) is the intended Windows toolchain**, since it packages Qt, mpv and
+  SDL2 together. Chosen but not tried.
+- **Seeks are batched** (280 ms) so holding a button doesn't flood a slow NAS.
+- **Private repo, GPL-3 licence file.** Both were Claude's choices. The licence was
+  picked because common mpv/FFmpeg builds are GPL. The owner hasn't confirmed it.
+- **Look:** dark blue-grey ground, cream focus, amber only for progress and "on"
+  states, Figtree type, Lucide icons.
+
+Things that failed on Qt 6.4, so they don't get reintroduced:
+- `font.features` needs a newer Qt.
+- `Item` has final property names such as `bottom`; don't declare your own.
+- QML files in a `qml/` resource subfolder couldn't see `MpvItem`. `CMakeLists.txt`
+  now aliases them into the module root.
+
+## 5. Known bugs and open questions
+
+### Bug 1: focus disappears after changing page (blocks normal use)
+Move from Settings back to Home, or open a folder or server, and nothing is
+highlighted; arrows and Select then do nothing.
+
+- Setting focus before the target page was visible was one cause. `focusScreen()` in
+  `qml/Main.qml` now defers with `Qt.callLater`, which fixed entering Settings.
+- The last trace, for Settings to Home: `placeFocus()` runs, focus lands on a **shelf
+  delegate** (not the `ListView` itself), and then falls to `QQuickRootItem` with no
+  further `placeFocus()` call. The opening Up presses on Home worked normally.
+- Cause not established. Worth checking first: whether a delegate holding focus is
+  destroyed when a list's model is reassigned (`app.places`, `networkItems`,
+  `history.recent`), and whether the `ListView` or its delegate should hold focus.
+- The same fault may affect the player: when a file was opened from the command line,
+  the first Up didn't show the controls. That was before the `callLater` change and
+  hasn't been retested.
+
+### Smaller issues
+- Launching with a file and then pressing Back goes to Home, not the file's folder.
+- Linux lists every mount under `/mnt` as a USB drive.
+- A bad file stops the queue instead of skipping to the next one.
+- Thumbnails of HDR files will probably look washed out.
+
+### Questions for the owner
+1. Is "Settee" the name to keep?
+2. Are GPL-3 and a private repo right?
+3. Is the TV HDR? If so, HDR output should move up the list.
+4. Which controller will be used, and is there a NAS or DLNA server to test with?
+5. Does Linux/Steam Deck matter, or is Windows enough?
+
+## 6. Build and run
+
+### Linux (Ubuntu 24.04, works)
+```bash
+sudo apt install build-essential cmake ninja-build pkg-config libmpv-dev libsdl2-dev \
+  qt6-base-dev qt6-declarative-dev qt6-declarative-private-dev qt6-shadertools-dev \
+  libgl-dev qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml \
+  qml6-module-qtqml-models qml6-module-qtqml-workerscript
+cmake -S . -B build -G Ninja
+ninja -C build
+ctest --test-dir build --output-on-failure
+./build/settee --windowed
+```
+
+### Windows (untested starting point)
+In an MSYS2 **UCRT64** shell:
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,pkgconf,qt6-base,qt6-declarative,qt6-shadertools,mpv,SDL2}
+cmake -S . -B build -G Ninja
+ninja -C build
+./build/settee.exe --windowed
+```
+It runs from that shell. Shipping it also needs the Qt files (`windeployqt6`) and
+every dependent DLL copied beside the exe.
+
+### Command line
+`settee [--fullscreen | --windowed] [--profile <folder>] [--add-to-steam] [files or addresses]`
+
+It starts full screen by default. `--profile` keeps settings, history and cache in one
+folder, which is good for testing. `SETTEE_MPV_LOG=<file>` writes mpv's log. An
+`mpv.conf` in the `mpv` folder inside Settee's config folder is honoured.
+
+### Driving it without a screen
+The hidden `--automation` option sends key presses and saves screenshots:
+```bash
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -s "-screen 0 1920x1080x24" ./build/settee --fullscreen \
+  --profile /tmp/p --automation "wait:1500;Down;Select;wait:1000;shot:/tmp/a.png;quit"
+```
+Key names are Qt's without `Key_`. `Select`, `Back`, `Menu` and
+`MediaTogglePlayPause` are what the pad sends.
+
+## 7. Next three things, in order
+
+1. **Fix the focus bug** (section 5). Then use `--automation` to walk through every
+   page, panel and dialog in the "unconfirmed" list and check the screenshots.
+2. **Get a Windows build**: a GitHub Actions workflow on MSYS2 UCRT64 that compiles,
+   runs the tests, bundles the DLLs and uploads a zip. Expect some compile errors in
+   the `Q_OS_WIN` sections. A hosted runner has no GPU, so a launch test there
+   needs Mesa's software OpenGL.
+3. **Test on the owner's PC and TV**: a real controller, Add to Steam and launching
+   from Big Picture, a network share with a password, and DLNA playback. Fix what
+   turns up, then write the README and tag 0.1.0.
