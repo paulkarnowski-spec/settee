@@ -57,6 +57,8 @@ jobs:
           }
           Play home "wait:1500;shot:$s\home.png;Up;Up;Up;wait:300;Select;wait:4500;shot:$s\settings.png;Back;wait:800;shot:$s\home2.png;quit" @()
           Play thumbs "wait:1000;Select;wait:9000;shot:$s\thumbs.png;quit" @()
+          Get-ChildItem "$s\p-thumbs\cache\thumbnails" -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Length)" }
+          Get-ChildItem "$s\thumbs-mpv.log.thumb*" | ForEach-Object { "-- $($_.Name)"; Get-Content $_ | Select-String '\]\[[wefiv]\]\[(cplayer|vo|vf|image|ffmpeg|lavfi|vd)' | Select-Object -Last 25 | ForEach-Object Line }
           Play sdr "wait:4000;shot:$s\sdr.png;quit" @("$s\sdr.mkv")
           Play hdr "wait:4000;shot:$s\hdr.png;quit" @("$s\hdr.mkv")
           $env:SETTEE_SIMULATE_HDR = "1"

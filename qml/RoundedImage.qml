@@ -15,7 +15,7 @@ Item {
         smooth: true
         mipmap: false
         fillMode: Image.Stretch
-        sourceSize.width: String(source).startsWith("http") ? 640 : undefined
+        sourceSize: String(source).startsWith("http") ? Qt.size(640, 0) : undefined
     }
     ShaderEffect {
         anchors.fill: parent

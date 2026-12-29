@@ -3,9 +3,9 @@
 Written 29 December 2026, at the end of the first working session. This file is
 meant to be enough on its own: the chat it came from isn't available to you.
 
-**State in one line:** version 0.1.0 compiles and plays video on Linux, but it has
-never been compiled or run on Windows, which is the main target, and there is an
-open bug where keyboard/gamepad focus disappears after moving between pages.
+**State in one line:** version 0.1.0 plays video on Linux and is built, packaged and
+test-run on Windows by GitHub Actions, HDR output included, but nobody has yet run it
+on a real Windows PC, HDR TV or gamepad.
 
 ## 1. What it is, who it's for, where it runs
 
@@ -22,7 +22,7 @@ interface meant for a TV. What the owner asked for:
 
 | Platform | Status |
 |---|---|
-| Windows x64 | Main target (the owner's PC is Windows x64). Windows code is written but **never compiled**. |
+| Windows x64 | Main target (the owner's PC is Windows x64). Built and test-run in CI (Qt 6.12, mpv 0.42, software Direct3D); **never on real hardware**. |
 | Linux x64 | Builds and runs. This is where everything below was tested (Ubuntu 24.04, Qt 6.4.2, mpv 0.37, SDL 2.30, software OpenGL under Xvfb). |
 | Steam Deck | Not requested or tested. The code recognises its environment variable. |
 | macOS | Not considered. |
@@ -48,6 +48,8 @@ SDL pad -> Gamepad --key events--> App::sendKey -> window -> QML focus item
 keyboard / mouse --------------------------------> window -> QML focus item
 
 QML pages --> core  (Player)  --> libmpv --> MpvItem draws frames beneath the QML
+                                             (Direct3D 11 on Windows, OpenGL on Linux)
+          --> hdr   (Hdr) decides when the window and the TV are in HDR
           --> files (Browser) --> disk / UNC share (worker thread) or Dlna (async)
           --> history, dlna, app (settings, places, shares, Steam)
 image://thumb/<base64url path> --> Thumbnails (one worker thread, own mpv handle)
@@ -73,7 +75,9 @@ image://thumb/<base64url path> --> Thumbnails (one worker thread, own mpv handle
 | Path | Purpose |
 |---|---|
 | `src/main.cpp` | Startup, command line, single instance, `--automation` |
-| `src/player.*`, `src/mpvitem.*` | mpv core and queue; OpenGL video surface |
+| `src/player.*` | mpv core and queue |
+| `src/mpvitem_d3d11.*`, `src/mpvitem_gl.*` | The video surface on Windows and on Linux; same QML name, one is compiled |
+| `src/hdr.*`, `src/hdr_win.cpp` | When to be in HDR; the Windows calls that switch the screen |
 | `src/browser.*` | List model for any folder, wherever it lives |
 | `src/dlna.*`, `src/didl.*` | SSDP discovery and SOAP browsing; XML parsing |
 | `src/gamepad.*` | SDL to key events, with accelerating repeat |
@@ -82,7 +86,8 @@ image://thumb/<base64url path> --> Thumbnails (one worker thread, own mpv handle
 | `src/thumbnails.*` | Local artwork or an extracted frame, cached on disk |
 | `src/steam.*`, `src/vdf.*` | Adds the Steam shortcut and artwork |
 | `qml/` | Interface. `Main.qml` is the window, `Theme.qml` the colours and icons |
-| `tests/` | Qt Test: `tst_vdf`, `tst_dlna`, `tst_history` |
+| `tests/` | Qt Test: `tst_vdf`, `tst_dlna`, `tst_history`, `tst_hdr`. `make_clips.sh` and `check_shots.py` measure CI's screenshots |
+| `.github/workflows/windows.yml` | Windows build, tests, package (`packaging/windows-bundle.sh`) and a run of it |
 | `packaging/` | Icon, `.rc`, `.desktop`, `make_art.py` (draws the icon and Steam art) |
 
 ### Controls
@@ -146,10 +151,11 @@ there but nobody has confirmed that it works.
 - Surround passthrough, preferred languages, interface size, web video via yt-dlp
   (needs yt-dlp installed)
 
+- **HDR on Windows** (section 4): everything but the last step is tested, using
+  `SETTEE_SIMULATE_HDR=1`. Real HDR output needs a real HDR screen.
+
 ### Planned: not started
-- Windows build in GitHub Actions, and a downloadable package
 - README
-- HDR output (see section 4)
 - Matching the display's refresh rate to the video
 - Disc support: DVD/Blu-ray folders and ISO files
 - Keep-awake on Linux
@@ -161,8 +167,18 @@ there but nobody has confirmed that it works.
 
 - **mpv's OpenGL render API, not a native mpv window under a transparent one.** One
   window means simpler focus and overlay behaviour and the same code on both
-  platforms. The cost is that **HDR is tone-mapped to SDR**. Getting HDR passthrough
-  on Windows probably means the native-window design.
+  platforms. That's still true with HDR, thanks to mpv 0.42's Direct3D 11 render API.
+- **HDR (Windows only).** The window has an HDR10 surface (Qt's `_qt_sg_hdr_format`)
+  whenever Windows has HDR on for that screen. mpv draws PQ/BT.2020 straight into it,
+  and the interface goes through `qml/hdr.frag` to land at 203 nits. For an HDR film in
+  full screen, `Hdr` turns the screen's HDR mode on and off again 2.5 s after leaving
+  the player; the film is held while the TV changes over. Qt fixes a surface's format
+  when it's made, so `remakeWindow()` in `main.cpp` makes a new window each time.
+- **HDR limits.** mpv 0.42's render API uses its older `gpu` renderer. Dolby Vision
+  profile 5 (no HDR10 layer) will have wrong colours; other profiles play as HDR10. mpv's
+  development version offers `gpu-next` here and picks it by default, so a later mpv
+  should fix it without changes. No HDR10 metadata is sent: mpv fits the film to the
+  screen's reported peak instead, which Settings can override.
 - **Python/PySide6 rejected** for the threading and packaging reasons in section 2.
 - **Pad input as key events**, rather than separate pad handling on each page.
 - **Shares use the operating system.** Windows opens UNC paths natively, so there is
@@ -190,32 +206,24 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
 
 ## 5. Known bugs and open questions
 
-### Bug 1: focus disappears after changing page (blocks normal use)
-Move from Settings back to Home, or open a folder or server, and nothing is
-highlighted; arrows and Select then do nothing.
+### Fixed
+- **Focus disappearing.** It wasn't page changes: `PlayerPage`'s 4-second hide timer was
+  started by mpv's first `pause` notification, and took focus while hidden and disabled.
+- **Thumbnails drawn as one flat colour**, caused by `mipmap` in `RoundedImage.qml`.
 
-- Setting focus before the target page was visible was one cause. `focusScreen()` in
-  `qml/Main.qml` now defers with `Qt.callLater`, which fixed entering Settings.
-- The last trace, for Settings to Home: `placeFocus()` runs, focus lands on a **shelf
-  delegate** (not the `ListView` itself), and then falls to `QQuickRootItem` with no
-  further `placeFocus()` call. The opening Up presses on Home worked normally.
-- Cause not established. Worth checking first: whether a delegate holding focus is
-  destroyed when a list's model is reassigned (`app.places`, `networkItems`,
-  `history.recent`), and whether the `ListView` or its delegate should hold focus.
-- The same fault may affect the player: when a file was opened from the command line,
-  the first Up didn't show the controls. That was before the `callLater` change and
-  hasn't been retested.
+### Test traps
+- In a container with software OpenGL, mpv 0.37 often draws nothing but black. Stock
+  `mpv --vo=gpu --gpu-sw=yes` does the same, so it isn't Settee.
+- mpv 0.37 can abort while thumbnailing 10-bit FFV1. HEVC and H.264 are fine.
 
 ### Smaller issues
 - Launching with a file and then pressing Back goes to Home, not the file's folder.
 - Linux lists every mount under `/mnt` as a USB drive.
 - A bad file stops the queue instead of skipping to the next one.
-- Thumbnails of HDR files will probably look washed out.
 
 ### Questions for the owner
 1. Is "Settee" the name to keep?
 2. Are GPL-3 and a private repo right?
-3. Is the TV HDR? If so, HDR output should move up the list.
 4. Which controller will be used, and is there a NAS or DLNA server to test with?
 5. Does Linux/Steam Deck matter, or is Windows enough?
 
@@ -233,8 +241,8 @@ ctest --test-dir build --output-on-failure
 ./build/settee --windowed
 ```
 
-### Windows (untested starting point)
-In an MSYS2 **UCRT64** shell:
+### Windows
+Every push builds one: the `Settee-windows-x64` download on the Actions run. By hand, in an MSYS2 **UCRT64** shell:
 ```bash
 pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,pkgconf,qt6-base,qt6-declarative,qt6-shadertools,mpv,SDL2}
 cmake -S . -B build -G Ninja
@@ -262,12 +270,13 @@ Key names are Qt's without `Key_`. `Select`, `Back`, `Menu` and
 
 ## 7. Next three things, in order
 
-1. **Fix the focus bug** (section 5). Then use `--automation` to walk through every
-   page, panel and dialog in the "unconfirmed" list and check the screenshots.
-2. **Get a Windows build**: a GitHub Actions workflow on MSYS2 UCRT64 that compiles,
-   runs the tests, bundles the DLLs and uploads a zip. Expect some compile errors in
-   the `Q_OS_WIN` sections. A hosted runner has no GPU, so a launch test there
-   needs Mesa's software OpenGL.
-3. **Test on the owner's PC and TV**: a real controller, Add to Steam and launching
-   from Big Picture, a network share with a password, and DLNA playback. Fix what
-   turns up, then write the README and tag 0.1.0.
+The owner's TV is a Samsung UE55KS7000 (2016, 4K, sold as 1000 nits or more). HDR from a
+PC needs "HDMI UHD Color" on for that HDMI port. One review says these sets need HDR10
+metadata to reach full brightness, which Settee can't send yet, so compare against
+another player.
+
+1. **Test on the owner's PC and TV**: an HDR film (does the TV report HDR, does it switch
+   back?), a real controller, Add to Steam and launching from Big Picture, a network
+   share with a password, and DLNA playback.
+2. Walk through every page, panel and dialog in the "unconfirmed" list with `--automation`.
+3. Fix what turns up, then write the README and tag 0.1.0.

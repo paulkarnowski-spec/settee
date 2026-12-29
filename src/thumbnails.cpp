@@ -167,6 +167,8 @@ bool Thumbnails::extract(const QString &path, const QString &target, bool hdr)
         {"audio-display", "embedded-first"}, {"autoload-files", "no"}, {"vd-lavc-threads", "2"}};
     for (const auto &[k, v] : opts)
         mpv_set_option_string(h, k, v.constData());
+    if (qEnvironmentVariableIsSet("SETTEE_MPV_LOG"))
+        mpv_set_option_string(h, "log-file", (qgetenv("SETTEE_MPV_LOG") + (hdr ? ".thumb-hdr" : ".thumb")).constData());
     bool finished = false, foundHdr = false;
     mpv_observe_property(h, 0, "video-params/gamma", MPV_FORMAT_STRING);
     if (mpv_initialize(h) >= 0) {
