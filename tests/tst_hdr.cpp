@@ -149,6 +149,24 @@ private slots:
         }
         QVERIFY(tv.asked.isEmpty()); // it wasn't ours to turn off
     }
+    void hdrFilmsOnlyWithHdrAlreadyOn()
+    {
+        Tv tv;
+        tv.screen.enabled = true;
+        {
+            Hdr h(std::make_unique<FakeBackend>(&tv));
+            QSignalSpy busy(&h, &Hdr::switching);
+            h.setMode("film");
+            h.setWindow(nullptr);
+            h.setFullscreen(true);
+            for (auto v : {Hdr::HdrFilm, Hdr::Ordinary, Hdr::Enhanced})
+                h.setPlayback(true, v);
+            h.setPlayback(false, Hdr::Unknown);
+            QVERIFY(busy.isEmpty());
+            QVERIFY(h.wantsSurface());
+        }
+        QVERIFY(tv.asked.isEmpty()); // only what we turned on gets turned off
+    }
     void refusal()
     {
         Tv tv;
