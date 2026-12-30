@@ -138,8 +138,7 @@ there but nobody has confirmed that it works.
 - **Gamepad.** Tests injected key events after the SDL stage. No real or virtual pad
   has been used.
 - **Windows-only:** listing a server's shares, drive list, keep-awake
-- **Add to Steam:** `--add-to-steam` and the button in Settings. Never run against
-  a real Steam install. Steam must be closed first.
+- **Steam:** Add to Steam works on the owner's PC. Opening from Big Picture isn't reported yet.
 - Local folder browsing with pictures or list, sorting, paging, options menu
 - DLNA subtitles supplied by the server
 - Player side panels: subtitles, audio (night mode, output device), queue, and
@@ -299,10 +298,12 @@ The Windows build runs on the owner's PC. HDR works there: "About this
 file" says it's on, and the owner says the picture looks right on the TV. The power
 button's Sleep and Shut down have only been simulated (`SETTEE_SIMULATE_POWER=1`; always
 set it when automating those). DLNA and network
-folders with a password work there too. Not reported yet: switching back afterwards, hardware decoding, the gamepad and Steam.
+folders with a password work there too. The owner keeps Windows in
+HDR all the time, so **turning HDR on and off has never run on real hardware**: Settee finds
+it on and leaves it. Not reported yet: that, hardware decoding and the gamepad.
 
 1. **Test on the owner's PC and TV**: an HDR film (does the TV report HDR, does it switch
-   back?), a real controller, Add to Steam and launching from Big Picture.
+   back?), a real controller, and launching from Big Picture.
 2. Walk through every page, panel and dialog in the "unconfirmed" list with `--automation`.
 3. Fix what turns up.
 
