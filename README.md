@@ -63,6 +63,7 @@ while a film plays:
 
 - **RTX upscaling** sharpens video that is smaller than the screen. HDR video is left alone.
 - **RTX HDR** turns ordinary video into HDR, switching the TV to HDR for the film.
+  To switch the TV only for films that are HDR themselves, set **HDR** to **HDR films only**.
 
 Turn on RTX video enhancement in the NVIDIA app as well: Settee can only ask, and the driver
 decides. **Options → About this file** says what was asked for, and whether it was refused.

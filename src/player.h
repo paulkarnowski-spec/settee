@@ -45,8 +45,8 @@ public:
     bool buffering() const { return m_active && (!m_loaded || m_cachePause); }
     bool hasVideo() const { return m_hasVideo; }
     bool hdrVideo() const { return m_hdrVideo; }
-    // The film is HDR, or RTX is going to make it so.
-    bool wantsHdrScreen() const;
+    bool ordinaryVideo() const { return m_sdrVideo; } // known not to be HDR, rather than not known yet
+    bool wantsRtxHdr() const; // RTX would make this film HDR, on an HDR screen
     bool rtxOffered() const { return m_rtxOffered; }
     bool rtxUpscale() const { return m_rtxUpscale; }
     bool rtxHdr() const { return m_rtxHdr; }

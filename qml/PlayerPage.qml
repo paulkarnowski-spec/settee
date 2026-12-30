@@ -338,7 +338,7 @@ FocusScope {
                 r.push(stepper(qsTr("Brightness"), "brightness", 5, -100, 100, v => v, 0))
                 if (core.rtxOffered) {
                     r.push({ label: qsTr("RTX upscaling"), on: core.rtxUpscale, run: () => app.setSetting("rtxUpscale", !core.rtxUpscale) })
-                    if (hdr.supported && hdr.mode !== "off" && !core.hdrVideo)
+                    if (!core.hdrVideo && (hdr.output || hdr.supported && hdr.mode === "auto"))
                         r.push({ label: qsTr("RTX HDR"), on: core.rtxHdr, run: () => app.setSetting("rtxHdr", !core.rtxHdr) })
                 }
                 r.push({ label: qsTr("Save a screenshot"), run: () => { core.command(["screenshot", "subtitles"]); root.toast(qsTr("Saved to your Pictures folder.")) } })

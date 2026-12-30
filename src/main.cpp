@@ -237,7 +237,10 @@ int main(int argc, char *argv[])
     auto awake = [&] { app.keepAwake(player.active() && !player.paused()); };
     QObject::connect(&player, &Player::activeChanged, &app, awake);
     QObject::connect(&player, &Player::pausedChanged, &app, awake);
-    auto playback = [&] { hdr.setPlayback(player.active(), player.wantsHdrScreen()); };
+    auto playback = [&] { 
+        hdr.setPlayback(player.active(), player.hdrVideo() ? Hdr::HdrFilm : player.wantsRtxHdr() ? Hdr::Enhanced
+            : player.ordinaryVideo() ? Hdr::Ordinary : Hdr::Unknown);
+    };
     QObject::connect(&player, &Player::activeChanged, &hdr, playback);
     QObject::connect(&player, &Player::hdrVideoChanged, &hdr, playback);
     QObject::connect(&player, &Player::rtxChanged, &hdr, playback);

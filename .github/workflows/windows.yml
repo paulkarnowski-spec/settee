@@ -88,6 +88,10 @@ jobs:
           Play rtxhdr "wait:8000;shot:$s\rtxhdr.png;quit" @("$s\small.mkv")
           Select-String -Path "$s\rtxhdr-mpv.log" -Pattern 'd3d11vpp|rtx' | Select-Object -First 12 | ForEach-Object Line
           if (-not (Select-String -Quiet "$s\rtxhdr-mpv.log" -Pattern "nvidia-true-hdr=yes")) { Write-Host "::error::RTX HDR was never asked for"; $bad = $true }
+          New-Item -ItemType Directory -Force "$s\p-filmonly" | Out-Null
+          Set-Content "$s\p-filmonly\settings.ini" "[ui]`nhdrMode=film`nrtxHdr=true"
+          Play filmonly "wait:6000;quit" @("$s\small.mkv")
+          if (Select-String -Quiet "$s\filmonly-mpv.log" -Pattern "nvidia-true-hdr=yes") { Write-Host "::error::HDR films only turned HDR on for an ordinary film"; $bad = $true }
           Play simhdr "wait:9000;shot:$s\simhdr.png;Menu;wait:900;shot:$s\simhdr-panel.png;quit" @("$s\hdr.mkv")
           if ($bad) { exit 1 }
       - name: Install, upgrade, run and uninstall

@@ -32,8 +32,8 @@ FocusScope {
             { header: qsTr("Screen") },
             toggle(qsTr("Start full screen"), "", "startFullscreen", true),
         ].concat(hdr.offered ? [
-            choice(qsTr("HDR"), hdr.supported ? qsTr("Automatic turns the TV's HDR on for HDR video, then off again") : qsTr("This screen doesn't report HDR support"), "hdrMode", "auto",
-                [["auto", qsTr("Automatic")], ["follow", qsTr("Same as Windows")], ["off", qsTr("Off")]]),
+            choice(qsTr("HDR"), hdr.supported ? (core.rtxOffered ? qsTr("Automatic also turns the TV's HDR on for RTX HDR") : qsTr("Automatic turns the TV's HDR on for HDR films, then off again")) : qsTr("This screen doesn't report HDR support"), "hdrMode", "auto",
+                [["auto", qsTr("Automatic")]].concat(core.rtxOffered || app.setting("hdrMode", "auto") === "film" ? [["film", qsTr("HDR films only")]] : [], [["follow", qsTr("Same as Windows")], ["off", qsTr("Off")]])),
             choice(qsTr("HDR brightness limit"), qsTr("Brighter highlights are eased down to fit. Use your TV's peak if you know it"), "hdrPeak", 0,
                 [[0, qsTr("Automatic")], [400, "400"], [600, "600"], [800, "800"], [1000, "1000"], [1500, "1500"], [2000, "2000"], [4000, "4000"], [10000, qsTr("Leave it to the TV")]])
         ] : []).concat(core.rtxOffered ? [

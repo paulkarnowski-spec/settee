@@ -236,6 +236,10 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
   send the film's HDR10 metadata to the screen".
 - **Refresh rate matching** was turned down: the owner's TV handles changes badly.
 
+- **HDR modes:** "Automatic" switches the screen for HDR films and for RTX HDR; "HDR films
+  only" (`film`) goes by the film itself, and also switches back when an ordinary film
+  follows an HDR one. Neither touches a screen that already had HDR on.
+
 ### Test traps
 - In a container with software OpenGL, mpv 0.37 often draws nothing but black. Stock
   `mpv --vo=gpu --gpu-sw=yes` does the same, so it isn't Settee.
@@ -305,8 +309,8 @@ file" says it's on, and the owner says the picture looks right on the TV. The po
 button's Sleep and Shut down have only been simulated (`SETTEE_SIMULATE_POWER=1`; always
 set it when automating those). DLNA and network
 folders with a password work there too. The owner keeps Windows in
-HDR all the time, so **turning HDR on and off has never run on real hardware**: Settee finds
-it on and leaves it. Hardware decoding works there.
+HDR all the time, but has tried it off:
+turning HDR on and off automatically works. Hardware decoding works there.
 
 1. **Test on the owner's PC and TV**: an HDR film (does the TV report HDR, does it switch
    back?), and launching from Big Picture.

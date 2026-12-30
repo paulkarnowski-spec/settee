@@ -213,9 +213,9 @@ bool Player::isFilm() const
     return m_active && m_hasVideo && m_index >= 0 && m_queue[m_index].kind == MediaEntry::Video;
 }
 
-bool Player::wantsHdrScreen() const
+bool Player::wantsRtxHdr() const
 {
-    return m_hdrVideo || (m_rtxOffered && m_rtxHdr && !m_rtxHdrRefused && !m_rtxFailed && m_sdrVideo && isFilm());
+    return m_rtxOffered && m_rtxHdr && !m_rtxHdrRefused && !m_rtxFailed && m_sdrVideo && isFilm();
 }
 
 void Player::setRtxOffered(bool on)
@@ -323,7 +323,7 @@ QString Player::rtxStatus() const
         else if (m_rtxFilter.contains("true-hdr"))
             s << tr("Asking for ordinary video to be turned into HDR.");
         else if (!m_hdrOutput)
-            s << tr("RTX HDR is waiting for the screen to be in HDR.");
+            s << tr("RTX HDR only works while the screen is in HDR, which it isn't now.");
     }
     return s.join(' ');
 }

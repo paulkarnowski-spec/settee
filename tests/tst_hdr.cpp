@@ -47,9 +47,9 @@ private slots:
         QSignalSpy busy(&h, &Hdr::switching), remake(&h, &Hdr::surfaceOutdated);
         h.setWindow(nullptr);
         h.setFullscreen(true);
-        h.setPlayback(true, false); // the file opens before its format is known
+        h.setPlayback(true, Hdr::Unknown); // the file opens before its format is known
         QVERIFY(tv.asked.isEmpty());
-        h.setPlayback(true, true);
+        h.setPlayback(true, Hdr::HdrFilm);
         QCOMPARE(tv.asked, QList<bool>{true});
         QCOMPARE(busy.count(), 1);
         QTRY_COMPARE(remake.count(), 1);
@@ -58,12 +58,12 @@ private slots:
         QTRY_COMPARE(busy.count(), 2);
         QCOMPARE(busy.last().first().toBool(), false);
 
-        h.setPlayback(true, false); // an SDR film next in the queue changes nothing
-        h.setPlayback(false, false);
-        h.setPlayback(true, true); // straight into another: no flicker
+        h.setPlayback(true, Hdr::Ordinary); // an SDR film next in the queue changes nothing
+        h.setPlayback(false, Hdr::Unknown);
+        h.setPlayback(true, Hdr::HdrFilm); // straight into another: no flicker
         QTest::qWait(2700);
         QCOMPARE(tv.asked.size(), 1);
-        h.setPlayback(false, false);
+        h.setPlayback(false, Hdr::Unknown);
         QTRY_COMPARE(tv.asked, (QList<bool>{true, false}));
         QTRY_COMPARE(remake.count(), 2);
         QVERIFY(!h.wantsSurface());
@@ -73,19 +73,20 @@ private slots:
         QTest::addColumn<QString>("mode");
         QTest::addColumn<bool>("fullscreen");
         QTest::addColumn<bool>("supported");
-        QTest::addColumn<bool>("hdrVideo");
-        QTest::newRow("off") << "off" << true << true << true;
-        QTest::newRow("follow") << "follow" << true << true << true;
-        QTest::newRow("in a window") << "auto" << false << true << true;
-        QTest::newRow("SDR screen") << "auto" << true << false << true;
-        QTest::newRow("SDR film") << "auto" << true << true << false;
+        QTest::addColumn<int>("video");
+        QTest::newRow("off") << "off" << true << true << int(Hdr::HdrFilm);
+        QTest::newRow("follow") << "follow" << true << true << int(Hdr::HdrFilm);
+        QTest::newRow("in a window") << "auto" << false << true << int(Hdr::HdrFilm);
+        QTest::newRow("SDR screen") << "auto" << true << false << int(Hdr::HdrFilm);
+        QTest::newRow("SDR film") << "auto" << true << true << int(Hdr::Ordinary);
+        QTest::newRow("HDR films only, RTX HDR") << "film" << true << true << int(Hdr::Enhanced);
     }
     void leavesTheScreenAlone()
     {
         QFETCH(QString, mode);
         QFETCH(bool, fullscreen);
         QFETCH(bool, supported);
-        QFETCH(bool, hdrVideo);
+        QFETCH(int, video);
         Tv tv;
         tv.screen.supported = supported;
         {
@@ -93,10 +94,45 @@ private slots:
             h.setMode(mode);
             h.setWindow(nullptr);
             h.setFullscreen(fullscreen);
-            h.setPlayback(true, hdrVideo);
-            h.setPlayback(false, false);
+            h.setPlayback(true, Hdr::Video(video));
+            h.setPlayback(false, Hdr::Unknown);
         }
         QVERIFY(tv.asked.isEmpty());
+    }
+    void rtxHdr()
+    {
+        Tv tv;
+        Hdr h(std::make_unique<FakeBackend>(&tv));
+        h.setWindow(nullptr);
+        h.setFullscreen(true);
+        h.setPlayback(true, Hdr::Enhanced);
+        QCOMPARE(tv.asked, QList<bool>{true}); // automatic
+        QTRY_VERIFY(h.wantsSurface());
+        h.setMode("film"); // changed during the film
+        QCOMPARE(tv.asked, (QList<bool>{true, false}));
+        QTRY_VERIFY(!h.wantsSurface());
+    }
+    void hdrFilmsOnly()
+    {
+        Tv tv;
+        Hdr h(std::make_unique<FakeBackend>(&tv));
+        QSignalSpy busy(&h, &Hdr::switching);
+        h.setMode("film");
+        h.setWindow(nullptr);
+        h.setFullscreen(true);
+        h.setPlayback(true, Hdr::HdrFilm);
+        QCOMPARE(tv.asked, QList<bool>{true});
+        QTRY_COMPARE(busy.count(), 2);
+        h.setPlayback(true, Hdr::Unknown); // the next file is opening
+        QCOMPARE(tv.asked.size(), 1);
+        h.setPlayback(true, Hdr::Enhanced); // and turns out to be ordinary
+        QCOMPARE(tv.asked, (QList<bool>{true, false}));
+        QCOMPARE(busy.count(), 3); // held while the TV changes
+        QTRY_COMPARE(busy.count(), 4);
+        QCOMPARE(busy.last().first().toBool(), false);
+        QVERIFY(!h.wantsSurface());
+        h.setPlayback(true, Hdr::HdrFilm); // and on again for the one after
+        QCOMPARE(tv.asked, (QList<bool>{true, false, true}));
     }
     void hdrAlreadyOn()
     {
@@ -107,7 +143,7 @@ private slots:
             h.setWindow(nullptr);
             QVERIFY(h.wantsSurface());
             h.setFullscreen(true);
-            h.setPlayback(true, true);
+            h.setPlayback(true, Hdr::HdrFilm);
             h.setMode("off");
             QVERIFY(!h.wantsSurface());
         }
@@ -121,7 +157,7 @@ private slots:
         QSignalSpy busy(&h, &Hdr::switching);
         h.setWindow(nullptr);
         h.setFullscreen(true);
-        h.setPlayback(true, true);
+        h.setPlayback(true, Hdr::HdrFilm);
         QCOMPARE(busy.count(), 2); // held and let go again
         h.refresh();
         QCOMPARE(tv.asked.size(), 1); // no nagging
@@ -134,7 +170,7 @@ private slots:
         QSignalSpy busy(&h, &Hdr::switching);
         h.setWindow(nullptr);
         h.setFullscreen(true);
-        h.setPlayback(true, true);
+        h.setPlayback(true, Hdr::HdrFilm);
         QTRY_COMPARE_WITH_TIMEOUT(busy.count(), 2, 9000); // the film goes on regardless
         QCOMPARE(tv.asked, (QList<bool>{true, false}));
         h.refresh();
@@ -147,7 +183,7 @@ private slots:
             Hdr h(std::make_unique<FakeBackend>(&tv));
             h.setWindow(nullptr);
             h.setFullscreen(true);
-            h.setPlayback(true, true);
+            h.setPlayback(true, Hdr::HdrFilm);
         }
         QCOMPARE(tv.asked, (QList<bool>{true, false}));
     }

@@ -94,12 +94,12 @@ void Hdr::setFullscreen(bool f)
     evaluate();
 }
 
-void Hdr::setPlayback(bool active, bool hdrVideo)
+void Hdr::setPlayback(bool active, Video video)
 {
     if (active != m_active)
         m_refused = false;
     m_active = active;
-    m_hdrVideo = hdrVideo;
+    m_video = video;
     evaluate();
 }
 
@@ -129,25 +129,33 @@ void Hdr::refresh()
     evaluate();
 }
 
+bool Hdr::wantsHdr() const
+{
+    return m_active && (m_video == HdrFilm ? m_mode == "auto" || m_mode == "film" : m_video == Enhanced && m_mode == "auto");
+}
+
 void Hdr::evaluate()
 {
     if (!m_backend)
         return;
     if (m_switched) {
-        if (m_mode != "auto")
+        if (m_mode != "auto" && m_mode != "film")
             restore();
+        else if (m_mode == "film" && m_active && (m_video == Ordinary || m_video == Enhanced))
+            switchBack();
         else if (m_active)
             m_giveBack.stop();
         else if (!m_giveBack.isActive())
             m_giveBack.start();
         return;
     }
-    if (m_mode == "auto" && m_active && m_hdrVideo && m_fullscreen && m_screen.supported && !m_screen.enabled && !m_refused)
+    if (wantsHdr() && m_fullscreen && m_screen.supported && !m_screen.enabled && !m_refused)
         beginSwitch();
 }
 
 void Hdr::beginSwitch()
 {
+    m_settle.stop();
     m_busy = true;
     emit changed();
     emit switching(true);
@@ -159,6 +167,15 @@ void Hdr::beginSwitch()
     m_switched = true;
     m_polls = 0;
     m_poll.start();
+}
+
+void Hdr::switchBack()
+{
+    restore();
+    m_busy = true;
+    emit changed();
+    emit switching(true);
+    m_settle.start();
 }
 
 void Hdr::poll()
