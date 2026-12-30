@@ -228,7 +228,8 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
   D3D11 device. Refusals by the driver only show up as mpv log messages. Qt creates its
   device without `D3D11_CREATE_DEVICE_VIDEO_SUPPORT`; if RTX or d3d11va decoding turns
   out not to work on a real card, look there first. `SETTEE_SIMULATE_RTX=1` offers it on
-  any machine, to test refusal. **Not yet confirmed on a real card.**
+  any machine, to test refusal. Confirmed on the owner's
+  RTX card: it starts, and the owner sees the difference.
 
 ### Test traps
 - In a container with software OpenGL, mpv 0.37 often draws nothing but black. Stock

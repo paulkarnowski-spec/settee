@@ -21,7 +21,7 @@ then **Run anyway**. To upgrade, run the newer installer; your settings and watc
 
 - Plays films, music and pictures from the computer, network folders and DLNA media servers
 - HDR10 output. It switches Windows' HDR on for HDR films, and off again afterwards
-- NVIDIA RTX Video upscaling, and RTX HDR for ordinary video (new, and off by default)
+- NVIDIA RTX Video upscaling, and RTX HDR for ordinary video (off by default)
 - Subtitles, audio tracks, chapters, playback speed and picture options
 - Continue watching, with thumbnails
 - Quit, sleep or shut down from the home screen
