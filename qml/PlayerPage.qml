@@ -57,7 +57,7 @@ FocusScope {
     }
     Connections {
         target: hdr
-        function onChanged() { if (page.panel === "info") page.refresh() }
+        function onChanged() { if (page.panel === "info" || page.panel === "more") later.restart() }
     }
     // Lift plain-text subtitles clear of the controls.
     onShownChanged: if (core.active) core.set("sub-pos", shown ? 74 : 100)
@@ -336,6 +336,8 @@ FocusScope {
                 const de = core.get("deinterlace") === true || core.get("deinterlace") === "yes"
                 r.push({ label: qsTr("Deinterlace"), detail: qsTr("For old TV recordings with comb lines"), on: de, run: () => put("deinterlace", !de) })
                 r.push(stepper(qsTr("Brightness"), "brightness", 5, -100, 100, v => v, 0))
+                if (hdr.output)
+                    r.push({ label: qsTr("Send HDR details to the TV"), on: hdr.tellScreen, run: () => app.setSetting("hdrDetails", !hdr.tellScreen) })
                 if (core.rtxOffered) {
                     r.push({ label: qsTr("RTX upscaling"), on: core.rtxUpscale, run: () => app.setSetting("rtxUpscale", !core.rtxUpscale) })
                     if (hdr.supported && hdr.mode !== "off" && !core.hdrVideo)
@@ -360,6 +362,7 @@ FocusScope {
                 add(core.hdrVideo ? qsTr("HDR: %1").arg(hdr.output ? qsTr("on") : qsTr("not showing")) : qsTr("HDR"),
                     core.hdrVideo ? hdr.explanation : qsTr("This isn't an HDR video."))
                 if (hdr.offered) add(qsTr("Screen"), hdr.screenInfo)
+                if (hdr.output) add(qsTr("Told to the TV"), hdr.told)
                 if (core.rtxOffered) add(qsTr("RTX Video"), core.rtxStatus)
             }
             for (const d of core.mediaDetails()) add(d.label, d.detail)

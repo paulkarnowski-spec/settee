@@ -111,6 +111,7 @@ Window {
     function applySettings() {
         hdr.mode = app.setting("hdrMode", "auto")
         hdr.peak = app.setting("hdrPeak", 0)
+        hdr.tellScreen = app.setting("hdrDetails", false)
         core.rtxUpscale = app.setting("rtxUpscale", false)
         core.rtxHdr = app.setting("rtxHdr", false)
         core.autoplayNext = app.setting("autoplayNext", true)

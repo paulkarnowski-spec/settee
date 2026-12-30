@@ -35,7 +35,8 @@ FocusScope {
             choice(qsTr("HDR"), hdr.supported ? qsTr("Automatic turns the TV's HDR on for HDR video, then off again") : qsTr("This screen doesn't report HDR support"), "hdrMode", "auto",
                 [["auto", qsTr("Automatic")], ["follow", qsTr("Same as Windows")], ["off", qsTr("Off")]]),
             choice(qsTr("HDR brightness limit"), qsTr("Brighter highlights are eased down to fit. Use your TV's peak if you know it"), "hdrPeak", 0,
-                [[0, qsTr("Automatic")], [400, "400"], [600, "600"], [800, "800"], [1000, "1000"], [1500, "1500"], [2000, "2000"], [4000, "4000"], [10000, qsTr("Leave it to the TV")]])
+                [[0, qsTr("Automatic")], [400, "400"], [600, "600"], [800, "800"], [1000, "1000"], [1500, "1500"], [2000, "2000"], [4000, "4000"], [10000, qsTr("Leave it to the TV")]]),
+            toggle(qsTr("Send HDR details to the TV"), qsTr("Experimental. How bright the film gets, which some TVs use to set their brightness"), "hdrDetails", false)
         ] : []).concat(core.rtxOffered ? [
             toggle(qsTr("RTX upscaling"), qsTr("Sharpens video smaller than the screen. Turn on RTX video enhancement in the NVIDIA app too"), "rtxUpscale", false),
             toggle(qsTr("RTX HDR"), hdr.supported ? qsTr("Turns ordinary video into HDR") : qsTr("This screen doesn't report HDR support"), "rtxHdr", false)

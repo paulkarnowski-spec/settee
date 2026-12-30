@@ -61,6 +61,50 @@ QString Hdr::screenInfo() const
     return s;
 }
 
+HdrInfo Hdr::info() const
+{
+    return m_tellScreen && m_output && m_film.valid ? m_film.limitedTo(targetPeak()) : HdrInfo();
+}
+
+QString Hdr::told() const
+{
+    const HdrInfo i = info();
+    if (!i.valid)
+        return m_tellScreen ? tr("Nothing: no HDR picture is being shown.") : tr("Nothing. HDR details are off in Settings.");
+    if (!m_infoError.isEmpty())
+        return tr("Windows wouldn't take the film's HDR details (%1).").arg(m_infoError);
+    QString s = tr("Made for screens up to %1 nits").arg(qRound(i.maxLuma));
+    if (i.maxCll > 0)
+        s += tr(", brightest point %1").arg(qRound(i.maxCll));
+    if (i.maxFall > 0)
+        s += tr(", brightest scene %1 on average").arg(qRound(i.maxFall));
+    return s + tr(". Windows accepted this, but may not pass it on.");
+}
+
+void Hdr::setTellScreen(bool on)
+{
+    if (on == m_tellScreen)
+        return;
+    m_tellScreen = on;
+    emit changed();
+}
+
+void Hdr::setFilmInfo(const HdrInfo &film)
+{
+    if (film == m_film)
+        return;
+    m_film = film;
+    emit changed();
+}
+
+void Hdr::setInfoResult(const QString &error)
+{
+    if (error == m_infoError)
+        return;
+    m_infoError = error;
+    emit changed();
+}
+
 void Hdr::setMode(const QString &m)
 {
     if (m == m_mode)

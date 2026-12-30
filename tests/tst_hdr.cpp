@@ -151,6 +151,37 @@ private slots:
         }
         QCOMPARE(tv.asked, (QList<bool>{true, false}));
     }
+    void details()
+    {
+        Tv tv;
+        Hdr h(std::make_unique<FakeBackend>(&tv)); // a 700-nit screen
+        h.setWindow(nullptr);
+        HdrInfo film;
+        film.valid = true;
+        film.maxLuma = 4000;
+        film.maxCll = 1200;
+        film.maxFall = 180;
+        h.setFilmInfo(film);
+        h.setOutput(true);
+        QVERIFY(!h.info().valid); // off unless asked for
+        h.setTellScreen(true);
+        QVERIFY(h.info().valid);
+        QCOMPARE(h.info().maxLuma, 700.0); // the picture has been eased down to this
+        QCOMPARE(h.info().maxCll, 700.0);
+        QCOMPARE(h.info().maxFall, 180.0);
+        h.setPeak(10000); // left to the TV: the film's own figures
+        QVERIFY(h.info() == film);
+        film.maxLuma = film.maxCll = film.maxFall = 0; // plenty of files don't say
+        h.setPeak(0);
+        h.setFilmInfo(film);
+        QCOMPARE(h.info().maxLuma, 700.0);
+        QCOMPARE(h.info().maxCll, 0.0);
+        h.setOutput(false);
+        QVERIFY(!h.info().valid);
+        h.setOutput(true);
+        h.setFilmInfo({}); // back on the home screen
+        QVERIFY(!h.info().valid);
+    }
     void peak()
     {
         Tv tv;

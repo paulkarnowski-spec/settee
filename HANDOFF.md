@@ -230,6 +230,13 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
   any machine, to test refusal. Confirmed on the owner's
   RTX card: it starts, and the owner sees the difference.
 
+- **HDR10 metadata is an experiment**, off by default ("Send HDR details to the TV").
+  `hdrinfo_win.cpp` sets it on Qt's swapchain, reached through the private
+  `qrhid3d11_p.h`, so check it after a Qt upgrade. Figures are capped at the peak mpv
+  tone-maps to. Microsoft advises against `SetHDRMetaData` and doesn't promise to pass
+  it on; mpv users report NVIDIA does so in full screen. If it makes no difference on the
+  owner's TV, take it out.
+
 ### Test traps
 - In a container with software OpenGL, mpv 0.37 often draws nothing but black. Stock
   `mpv --vo=gpu --gpu-sw=yes` does the same, so it isn't Settee.
