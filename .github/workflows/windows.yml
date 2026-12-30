@@ -77,12 +77,17 @@ jobs:
           $env:SETTEE_SIMULATE_RTX = "1" # no such card here: the film must play all the same
           New-Item -ItemType Directory -Force "$s\p-rtx" | Out-Null
           Set-Content "$s\p-rtx\settings.ini" "[ui]`nrtxUpscale=true"
-          Play rtx "wait:5000;shot:$s\rtx.png;Menu;wait:900;shot:$s\rtx-panel.png;quit" @("$s\sdr.mkv")
+          Play rtx "wait:5000;shot:$s\rtx.png;Menu;wait:900;shot:$s\rtx-panel.png;quit" @("$s\small.mkv")
           Select-String -Path "$s\rtx-mpv.log" -Pattern 'd3d11vpp|rtx' | Select-Object -First 12 | ForEach-Object Line
           if (-not (Select-String -Quiet "$s\rtx-mpv.log" -Pattern "scaling-mode=nvidia")) { Write-Host "::error::RTX was never asked for"; $bad = $true }
           $env:SETTEE_SIMULATE_HDR = "1"
           New-Item -ItemType Directory -Force "$s\p-simhdr" | Out-Null
           Set-Content "$s\p-simhdr\settings.ini" "[ui]`nhdrPeak=10000"
+          New-Item -ItemType Directory -Force "$s\p-rtxhdr" | Out-Null
+          Set-Content "$s\p-rtxhdr\settings.ini" "[ui]`nrtxUpscale=true`nrtxHdr=true"
+          Play rtxhdr "wait:8000;shot:$s\rtxhdr.png;quit" @("$s\small.mkv")
+          Select-String -Path "$s\rtxhdr-mpv.log" -Pattern 'd3d11vpp|rtx' | Select-Object -First 12 | ForEach-Object Line
+          if (-not (Select-String -Quiet "$s\rtxhdr-mpv.log" -Pattern "nvidia-true-hdr=yes")) { Write-Host "::error::RTX HDR was never asked for"; $bad = $true }
           Play simhdr "wait:9000;shot:$s\simhdr.png;Menu;wait:900;shot:$s\simhdr-panel.png;quit" @("$s\hdr.mkv")
           if ($bad) { exit 1 }
       - name: Install, upgrade, run and uninstall
