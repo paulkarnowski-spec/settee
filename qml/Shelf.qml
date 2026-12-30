@@ -12,6 +12,7 @@ Column {
     signal activated(var entry)
     signal menuRequested(var entry)
     signal entered
+    signal emptied // while it had focus
 
     spacing: 22 * Theme.u
     visible: list.count > 0
@@ -41,7 +42,7 @@ Column {
             id: cell
             required property var modelData
             required property int index
-            readonly property bool current: ListView.isCurrentItem && list.activeFocus
+            readonly property bool current: ListView.isCurrentItem && list.activeFocus && (app.inputMode !== "mouse" || area.containsMouse)
             width: shelf.itemWidth
             height: shelf.itemHeight
             Loader {
@@ -51,6 +52,7 @@ Column {
                 property bool current: cell.current
             }
             MouseArea {
+                id: area
                 anchors.fill: parent
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -58,6 +60,7 @@ Column {
                 onClicked: m => m.button === Qt.RightButton ? shelf.menuRequested(cell.modelData) : shelf.activated(cell.modelData)
             }
         }
+        onCountChanged: if (!count && focus) shelf.emptied()
         onActiveFocusChanged: if (activeFocus) shelf.entered()
         Keys.onPressed: e => {
             const entry = list.model[list.currentIndex]

@@ -74,6 +74,11 @@ jobs:
           Get-ChildItem "$s\thumbs-mpv.log.thumb*" | ForEach-Object { "-- $($_.Name)"; Get-Content $_ | Select-String '\]\[[wefiv]\]\[(cplayer|vo|vf|image|ffmpeg|lavfi|vd)' | Select-Object -Last 25 | ForEach-Object Line }
           Play sdr "wait:4000;shot:$s\sdr.png;quit" @("$s\sdr.mkv")
           Play hdr "wait:4000;shot:$s\hdr.png;quit" @("$s\hdr.mkv")
+          Play preview "wait:3000;move:0.3,0.5;move:0.6,0.823;move:0.61,0.823;wait:4000;shot:$s\preview.png;quit" @("$s\sdr.mkv")
+          if (-not (Select-String -Quiet "$s\preview.log" -Pattern "first picture after")) { Write-Host "::error::no picture on the seek bar"; $bad = $true }
+          Play favourite "wait:1000;Select;wait:3000;Menu;wait:300;Select;wait:500;quit" @()
+          if (-not (Select-String -Quiet "$s\p-favourite\settings.ini" -Pattern "^favourites=")) { Write-Host "::error::the favourite wasn't kept"; $bad = $true }
+          Play favourite "wait:1500;shot:$s\favourite.png;quit" @()
           $env:SETTEE_SIMULATE_RTX = "1" # no such card here: the film must play all the same
           New-Item -ItemType Directory -Force "$s\p-rtx" | Out-Null
           Set-Content "$s\p-rtx\settings.ini" "[ui]`nrtxUpscale=true"

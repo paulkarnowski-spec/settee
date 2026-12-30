@@ -20,6 +20,8 @@ then **Run anyway**. To upgrade, run the newer installer; your settings and watc
 ## What it does
 
 - Plays films, music and pictures from the computer, network folders and DLNA media servers
+- Favourite folders on the home screen: open a folder's options and add it
+- Pictures of the film above the seek bar as you move along it
 - HDR10 output. It switches Windows' HDR on for HDR films, and off again afterwards
 - NVIDIA RTX Video upscaling, and RTX HDR for ordinary video (off by default)
 - Subtitles, audio tracks, chapters, playback speed and picture options

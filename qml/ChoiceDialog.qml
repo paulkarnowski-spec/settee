@@ -62,7 +62,7 @@ FocusScope {
                     id: opt
                     required property var modelData
                     required property int index
-                    readonly property bool hot: ListView.isCurrentItem
+                    readonly property bool hot: ListView.isCurrentItem && (app.inputMode !== "mouse" || area.containsMouse)
                     width: ListView.view.width
                     height: 76 * Theme.u
                     radius: 12 * Theme.u
@@ -77,6 +77,7 @@ FocusScope {
                         elide: Text.ElideRight
                     }
                     MouseArea {
+                        id: area
                         anchors.fill: parent
                         hoverEnabled: true
                         onPositionChanged: if (app.pointing()) list.currentIndex = opt.index

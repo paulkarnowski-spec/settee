@@ -6,6 +6,7 @@
 #include "history.h"
 #include "player.h"
 #include "rtx.h"
+#include "seekpreview.h"
 #include "steam.h"
 #include "thumbnails.h"
 
@@ -228,12 +229,15 @@ int main(int argc, char *argv[])
     Dlna dlna;
     Browser browser(&dlna, &history);
     Gamepad pad;
+    SeekPreview preview;
     const bool simulateHdr = qEnvironmentVariableIsSet("SETTEE_SIMULATE_HDR");
     Hdr hdr(simulateHdr ? std::make_unique<SimulatedHdr>() : Hdr::systemBackend());
 
     QObject::connect(&pad, &Gamepad::key, &app, &App::sendKey);
     QObject::connect(&pad, &Gamepad::styleChanged, &app, &App::setPadStyle);
     QObject::connect(&player, &Player::activeChanged, &app, [&] { thumbs.setPaused(player.active()); });
+    QObject::connect(&player, &Player::currentChanged, &preview, &SeekPreview::close);
+    QObject::connect(&player, &Player::activeChanged, &preview, [&] { if (!player.active()) preview.close(); });
     auto awake = [&] { app.keepAwake(player.active() && !player.paused()); };
     QObject::connect(&player, &Player::activeChanged, &app, awake);
     QObject::connect(&player, &Player::pausedChanged, &app, awake);
@@ -258,6 +262,7 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     engine.addImportPath("qrc:/qt/qml");
     engine.addImageProvider("thumb", new ThumbProvider(&thumbs));
+    engine.addImageProvider("preview", new PreviewProvider(&preview));
     auto *ctx = engine.rootContext();
     ctx->setContextProperty("app", &app);
     ctx->setContextProperty("core", &player);
@@ -265,6 +270,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("dlna", &dlna);
     ctx->setContextProperty("history", &history);
     ctx->setContextProperty("hdr", &hdr);
+    ctx->setContextProperty("preview", &preview);
     ctx->setContextProperty("startFullscreen", !cli.isSet(windowed)
         && (cli.isSet(fullscreen) || Steam::inBigPicture() || app.setting("startFullscreen", true).toBool()));
     engine.load(QUrl("qrc:/qt/qml/Settee/Main.qml"));

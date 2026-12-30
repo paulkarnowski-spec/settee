@@ -16,6 +16,7 @@ class Player : public QObject
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
     Q_PROPERTY(bool paused READ paused NOTIFY pausedChanged)
     Q_PROPERTY(bool buffering READ buffering NOTIFY bufferingChanged)
+    Q_PROPERTY(bool waiting READ waiting NOTIFY bufferingChanged) // that, or on its way to a new place
     Q_PROPERTY(bool hdrVideo READ hdrVideo NOTIFY hdrVideoChanged)
     Q_PROPERTY(bool rtxOffered READ rtxOffered NOTIFY rtxChanged) // the graphics card can do RTX Video
     Q_PROPERTY(bool rtxUpscale READ rtxUpscale WRITE setRtxUpscale NOTIFY rtxChanged)
@@ -42,6 +43,7 @@ public:
     std::shared_ptr<mpv_handle> handle() const { return m_mpv; }
     bool active() const { return m_active; }
     bool paused() const { return m_paused; }
+    bool waiting() const { return m_active && (buffering() || !m_started || m_seeking); }
     bool buffering() const { return m_active && (!m_loaded || m_cachePause); }
     bool hasVideo() const { return m_hasVideo; }
     bool hdrVideo() const { return m_hdrVideo; }
@@ -118,6 +120,7 @@ private:
     void onEnded(const mpv_event_end_file *e);
     void leave();
     void applyRtx();
+    void checkStart();
     void clearRtx();
     bool isFilm() const;
     QSize videoSize() const;
@@ -138,5 +141,10 @@ private:
     QString m_rtxFilter;
     QSize m_screenSize;
     QTimer m_rtxTimer;
+    bool m_started = false, m_seeking = false; // this file has shown something; a seek is under way
+    QTimer m_startTimer;                       // runs until the film is moving
+    double m_startPosition = -1;               // a second ago
+    int m_startTicks = 0;
+    QString m_startNote;
     QVariantList m_tracks, m_chapters;
 };

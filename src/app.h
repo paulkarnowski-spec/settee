@@ -15,6 +15,7 @@ class App : public QObject
     Q_OBJECT
     Q_PROPERTY(QVariantList places READ places NOTIFY placesChanged)
     Q_PROPERTY(QVariantList shares READ shares NOTIFY sharesChanged)
+    Q_PROPERTY(QVariantList favourites READ favourites NOTIFY favouritesChanged) // { uri, title, detail, icon }
     Q_PROPERTY(QString inputMode READ inputMode NOTIFY inputModeChanged) // pad, keys, mouse
     Q_PROPERTY(QString padStyle READ padStyle NOTIFY inputModeChanged)
     Q_PROPERTY(bool bigPicture READ bigPicture CONSTANT)
@@ -24,6 +25,7 @@ public:
 
     QVariantList places() const { return m_places; }
     QVariantList shares() const;
+    QVariantList favourites() const;
     QString inputMode() const { return m_inputMode; }
     QString padStyle() const { return m_padStyle; }
     bool bigPicture() const { return m_bigPicture; }
@@ -33,6 +35,9 @@ public:
     // Checks the address in the background, then answers with shareChecked().
     Q_INVOKABLE void addShare(const QString &address, const QString &user, const QString &password);
     Q_INVOKABLE void removeShare(const QString &uri);
+    Q_INVOKABLE bool isFavourite(const QString &uri) const;
+    Q_INVOKABLE void addFavourite(const QVariantMap &place);
+    Q_INVOKABLE void removeFavourite(const QString &uri);
     static QString normaliseShare(const QString &address, QString *error);
 
     Q_INVOKABLE QVariant setting(const QString &key, const QVariant &fallback = {}) const;
@@ -60,6 +65,7 @@ public:
 signals:
     void placesChanged();
     void sharesChanged();
+    void favouritesChanged();
     void inputModeChanged();
     void settingsChanged();
     void powerFailed(const QString &message);

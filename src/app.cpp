@@ -175,6 +175,35 @@ void App::removeShare(const QString &uri)
     emit sharesChanged();
 }
 
+QVariantList App::favourites() const { return m_settings.value("favourites").toList(); }
+
+bool App::isFavourite(const QString &uri) const
+{
+    const auto l = favourites();
+    return std::any_of(l.begin(), l.end(), [&](const QVariant &v) { return v.toMap()["uri"].toString() == uri; });
+}
+
+void App::addFavourite(const QVariantMap &place)
+{
+    const QString uri = place["uri"].toString();
+    if (uri.isEmpty() || isFavourite(uri))
+        return;
+    QVariantMap kept;
+    for (const char *k : {"uri", "title", "detail", "icon"})
+        kept[k] = place[k].toString();
+    m_settings.setValue("favourites", favourites() << kept);
+    emit favouritesChanged();
+}
+
+void App::removeFavourite(const QString &uri)
+{
+    QVariantList l = favourites();
+    if (!l.removeIf([&](const QVariant &v) { return v.toMap()["uri"].toString() == uri; }))
+        return;
+    m_settings.setValue("favourites", l);
+    emit favouritesChanged();
+}
+
 QVariant App::setting(const QString &key, const QVariant &fallback) const
 {
     const QVariant v = m_settings.value("ui/" + key, fallback);

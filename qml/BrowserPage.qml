@@ -22,6 +22,12 @@ FocusScope {
                     const q = files.queueFrom(grid.currentIndex); core.play(q.items, q.index, false) } },
                     { label: qsTr("Mark as not watched"), icon: "x", run: () => history.forget(e.id) })
         }
+        // Where it is, for telling two "Season 1"s apart.
+        const above = root.trail.map(t => t.title)
+        const folderIcon = files.uri.startsWith("dlna://") ? "tv" : "folder"
+        if (e.kind === 0)
+            o.push(root.favouriteOption({ uri: e.id, title: e.title, detail: above.join(" › "), icon: folderIcon }, "“" + e.title + "”"))
+        o.push(root.favouriteOption({ uri: files.uri, title: page.title, detail: above.slice(0, -1).join(" › "), icon: folderIcon }, qsTr("this folder")))
         for (const [k, label] of [["name", qsTr("Sort by name")], ["newest", qsTr("Sort by newest")], ["largest", qsTr("Sort by largest")]])
             o.push({ label: label, icon: files.sort === k ? "check" : "", run: () => { files.sort = k; app.setSetting("sort", k) } })
         o.push(listView ? { label: qsTr("Show as pictures"), icon: "grid", run: () => page.forcedView = "grid" }
@@ -97,7 +103,7 @@ FocusScope {
             required property string thumb
             required property string detail
             required property real progress
-            readonly property bool current: GridView.isCurrentItem && grid.activeFocus
+            readonly property bool current: GridView.isCurrentItem && grid.activeFocus && (app.inputMode !== "mouse" || area.containsMouse)
             width: grid.cellWidth
             height: grid.cellHeight
 
@@ -149,6 +155,7 @@ FocusScope {
                 }
             }
             MouseArea {
+                id: area
                 anchors.fill: parent
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton

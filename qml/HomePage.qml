@@ -18,8 +18,10 @@ FocusScope {
     }
 
     function firstFocus() {
-        (recent.visible ? recent : local.visible ? local : network).list.forceActiveFocus()
+        (recent.visible ? recent : favourites.visible ? favourites : local.visible ? local : network).list.forceActiveFocus()
     }
+    // The last item of a row was removed, and the row with it.
+    function refocus() { Qt.callLater(() => { if (home.enabled && !core.active) firstFocus() }) }
     function reveal(shelf) {
         const top = shelf.y - 30 * Theme.u, bottom = shelf.y + shelf.height + 60 * Theme.u
         if (shelf === recent) flick.contentY = 0
@@ -104,7 +106,24 @@ FocusScope {
                     { label: qsTr("Start from the beginning"), icon: "skip-back", run: () => core.play([e], 0, false) },
                     { label: qsTr("Remove from this list"), icon: "x", run: () => history.forget(e.id) }])
                 onEntered: home.reveal(recent)
+                onEmptied: home.refocus()
                 list.KeyNavigation.up: gear
+                list.KeyNavigation.down: favourites.list
+            }
+            Shelf {
+                id: favourites
+                width: parent.width
+                title: qsTr("Favourites")
+                model: app.favourites
+                itemWidth: 400 * Theme.u
+                itemHeight: 132 * Theme.u
+                card: tileCard
+                onActivated: e => home.openPlace(e.uri, e.title)
+                onMenuRequested: e => root.choose(e.title, e.detail, [
+                    { label: qsTr("Open"), icon: "folder", run: () => home.openPlace(e.uri, e.title) }, root.favouriteOption(e)])
+                onEntered: home.reveal(favourites)
+                onEmptied: home.refocus()
+                list.KeyNavigation.up: recent.visible ? recent.list : gear
                 list.KeyNavigation.down: local.list
             }
             Shelf {
@@ -116,8 +135,9 @@ FocusScope {
                 itemHeight: 132 * Theme.u
                 card: tileCard
                 onActivated: e => home.openPlace(e.uri, e.title)
+                onMenuRequested: e => root.choose(e.title, e.detail || "", [root.favouriteOption(e)])
                 onEntered: home.reveal(local)
-                list.KeyNavigation.up: recent.visible ? recent.list : gear
+                list.KeyNavigation.up: favourites.visible ? favourites.list : recent.visible ? recent.list : gear
                 list.KeyNavigation.down: network.list
             }
             Shelf {
@@ -135,13 +155,13 @@ FocusScope {
                 }
                 onMenuRequested: e => {
                     if (e.share)
-                        root.choose(e.title, e.detail, [
+                        root.choose(e.title, e.detail, [root.favouriteOption(e),
                             { label: qsTr("Remove this network folder"), icon: "trash", run: () => app.removeShare(e.uri) }])
-                    else root.choose(qsTr("On your network"), "", [
-                            { label: qsTr("Search for media servers again"), icon: "refresh", run: () => { dlna.search(); root.toast(qsTr("Searching…")) } }])
+                    else root.choose(e.uri ? e.title : qsTr("On your network"), "", (e.uri ? [root.favouriteOption(e)] : []).concat([
+                            { label: qsTr("Search for media servers again"), icon: "refresh", run: () => { dlna.search(); root.toast(qsTr("Searching…")) } }]))
                 }
                 onEntered: home.reveal(network)
-                list.KeyNavigation.up: local.visible ? local.list : recent.visible ? recent.list : gear
+                list.KeyNavigation.up: local.visible ? local.list : favourites.visible ? favourites.list : recent.visible ? recent.list : gear
             }
         }
         Component {

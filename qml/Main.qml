@@ -38,6 +38,14 @@ Window {
         o.push({ label: qsTr("Cancel"), icon: "back", run: () => {} })
         root.choose(qsTr("Power"), "", o)
     }
+    // An entry for an options menu. `place` is { uri, title, detail, icon }.
+    function favouriteOption(place, label) {
+        return app.isFavourite(place.uri)
+            ? { label: label ? qsTr("Remove %1 from favourites").arg(label) : qsTr("Remove from favourites"), icon: "x",
+                run: () => { app.removeFavourite(place.uri); toast(qsTr("Removed from favourites")) } }
+            : { label: label ? qsTr("Add %1 to favourites").arg(label) : qsTr("Add to favourites"), icon: "star",
+                run: () => { app.addFavourite(place); toast(qsTr("Added to favourites")) } }
+    }
     function choose(title, text, options) { dialog.ask(title, text, options) }
     function toggleFullscreen() { visibility = visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen }
     function languageName(code) {
@@ -148,6 +156,10 @@ Window {
             if (targets.length === 1) core.playUrl(targets[0])
             else if (targets.length) core.play(targets.map(t => ({ url: t, id: t, title: t.split(/[\\/]/).pop(), kind: 1 })), 0)
         }
+    }
+    Connections { // a favourite can be opened before its server has been found
+        target: dlna
+        function onServersChanged() { if (root.screen === "browser" && files.error && files.uri.startsWith("dlna://")) files.open(files.uri) }
     }
     Connections {
         target: core

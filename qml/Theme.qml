@@ -39,6 +39,6 @@ QtObject {
         "space": "\ue3dd", "maximize": "\ue112", "power": "\ue140", "clock": "\ue087",
         "folder-plus": "\ue0d9", "trash": "\ue18e", "grid": "\ue0ff", "list": "\ue106",
         "sliders": "\ue29a", "tv": "\ue195", "warning": "\ue193", "loader": "\ue10a", "usb": "\ue356",
-        "refresh": "\ue145", "gamepad": "\ue0df", "enter": "\ue0a1"
+        "refresh": "\ue145", "gamepad": "\ue0df", "enter": "\ue0a1", "star": "\ue176"
     })
 }

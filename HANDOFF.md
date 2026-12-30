@@ -240,6 +240,20 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
   only" (`film`) goes by the film itself, and also switches back when an ordinary film
   follows an HDR one. Neither touches a screen that already had HDR on.
 
+- **Starting a film** (`player.cpp`): it resumes from the keyframe before the saved place,
+  because reaching the exact spot over a slow link meant seconds of silent decoding. RTX
+  waits for the first picture. If a film has data but doesn't move for 5 s, `checkStart()`
+  seeks to where it is, once, and "Slow start" in About this file says so. The owner saw
+  films from the network not start until they skipped; **that was never reproduced**, so
+  ask whether it's gone before calling it fixed.
+- **Seek previews** (`seekpreview.cpp`): a second mpv with the software renderer, started the
+  first time the seek bar is used. The keyframe comes first, then the exact frame if nobody
+  has moved on. Web video through yt-dlp gets only the time.
+- **Favourites** are in `settings.ini` as { uri, title, detail, icon }.
+- mpv 0.42 ignores `vid=auto` when it's already auto, even if it dropped the track: go
+  through `no`.
+- With the mouse, only what's under the pointer is highlighted, though focus stays put.
+
 ### Test traps
 - In a container with software OpenGL, mpv 0.37 often draws nothing but black. Stock
   `mpv --vo=gpu --gpu-sw=yes` does the same, so it isn't Settee.

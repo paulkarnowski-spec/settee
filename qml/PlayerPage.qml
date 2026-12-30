@@ -15,6 +15,11 @@ FocusScope {
     property real scrub: -1
     readonly property real at: scrub >= 0 ? scrub : core.position
 
+    // Where the seek bar is being pointed at, or -1.
+    readonly property real peek: panel || !timeline ? -1 : scrub >= 0 ? scrub
+        : seekMouse.containsMouse && app.inputMode === "mouse" ? Math.max(0, Math.min(1, seekMouse.mouseX / seekMouse.width)) * core.duration : -1
+    onPeekChanged: if (peek >= 0 && core.hasVideo) preview.request(core.current.url, core.hdrVideo, peek, core.duration)
+
     function show(focusItem) {
         if (!core.active) return // mpv reports its state at startup, long before there's a video
         controls = true
@@ -97,9 +102,9 @@ FocusScope {
         anchors.centerIn: parent
         name: "loader"
         size: 96 * Theme.u
-        opacity: core.buffering ? 1 : 0
+        opacity: core.waiting ? 1 : 0
         Behavior on opacity { SequentialAnimation { PauseAnimation { duration: 250 } NumberAnimation { duration: 150 } } }
-        RotationAnimation on rotation { running: core.buffering; from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
+        RotationAnimation on rotation { running: core.waiting; from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
     }
 
     Item {
@@ -127,6 +132,8 @@ FocusScope {
             Column {
                 width: parent.width
                 spacing: 4 * Theme.u
+                opacity: page.peek >= 0 && core.hasVideo && preview.source ? 0 : 1 // the picture goes here
+                Behavior on opacity { NumberAnimation { duration: Theme.quick } }
                 Text {
                     width: parent.width
                     text: core.current.title || ""
@@ -154,7 +161,7 @@ FocusScope {
                 Rectangle {
                     id: track
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                    height: (seek.activeFocus || seekMouse.containsMouse ? 16 : 10) * Theme.u
+                    height: (seekMouse.containsMouse || (seek.activeFocus && app.inputMode !== "mouse") ? 16 : 10) * Theme.u
                     radius: height / 2
                     color: "#55f3efe6"
                     Behavior on height { NumberAnimation { duration: Theme.quick } }
@@ -179,7 +186,43 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 36 * Theme.u; height: width; radius: width / 2
                     color: Theme.text
-                    visible: seek.activeFocus || seekMouse.containsMouse
+                    visible: seekMouse.containsMouse || (seek.activeFocus && app.inputMode !== "mouse")
+                }
+                Item { // what's there, and when that is
+                    id: bubble
+                    readonly property bool picture: core.hasVideo && preview.source !== ""
+                    visible: page.peek >= 0
+                    width: picture ? shot.width + 8 * Theme.u : when.width
+                    height: picture ? shot.height + 8 * Theme.u : when.height
+                    x: Math.max(0, Math.min(track.width - width, page.peek / Math.max(1, core.duration) * track.width - width / 2))
+                    y: -height - 14 * Theme.u
+                    Rectangle { anchors.fill: parent; visible: bubble.picture; radius: 14 * Theme.u; color: Theme.text }
+                    Image {
+                        id: shot
+                        anchors.centerIn: parent
+                        visible: bubble.picture
+                        // As wide as fits, but no taller than an ordinary film would be.
+                        height: Math.min(400 * Theme.u / preview.aspect, 225 * Theme.u)
+                        width: height * preview.aspect
+                        source: preview.source
+                        cache: false
+                    }
+                    Rectangle {
+                        id: when
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: bubble.picture ? 14 * Theme.u : 0 }
+                        width: label.width + 28 * Theme.u
+                        height: 44 * Theme.u
+                        radius: 10 * Theme.u
+                        color: "#e010151a"
+                        Text {
+                            id: label
+                            anchors.centerIn: parent
+                            text: Theme.time(page.peek)
+                            color: Theme.text
+                            font.pixelSize: 26 * Theme.u
+                            font.weight: Font.DemiBold
+                        }
+                    }
                 }
                 MouseArea {
                     id: seekMouse

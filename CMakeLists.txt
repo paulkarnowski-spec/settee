@@ -46,6 +46,7 @@ qt_add_executable(settee
   src/browser.cpp src/browser.h
   src/gamepad.cpp src/gamepad.h
   src/player.cpp src/player.h
+  src/seekpreview.cpp src/seekpreview.h
   src/thumbnails.cpp src/thumbnails.h
 )
 if(WIN32)

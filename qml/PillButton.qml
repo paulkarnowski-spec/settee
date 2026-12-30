@@ -6,7 +6,7 @@ Rectangle {
     property string label
     property bool big: false
     signal clicked
-    readonly property bool hot: activeFocus
+    readonly property bool hot: activeFocus && (app.inputMode !== "mouse" || area.containsMouse)
 
     implicitHeight: (big ? 88 : 68) * Theme.u
     implicitWidth: label ? row.implicitWidth + 52 * Theme.u : implicitHeight
@@ -39,6 +39,7 @@ Rectangle {
         if (Theme.isSelect(e.key) && !e.isAutoRepeat) { b.clicked(); e.accepted = true }
     }
     MouseArea {
+        id: area
         anchors.fill: parent
         hoverEnabled: true
         onPositionChanged: if (app.pointing()) b.forceActiveFocus()

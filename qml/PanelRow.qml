@@ -9,7 +9,8 @@ import QtQuick
 Rectangle {
     id: item
     property var row: ({})
-    property bool current: false
+    property bool chosen: false // where the keys or pad are
+    readonly property bool current: chosen && (app.inputMode !== "mouse" || area.containsMouse)
     signal picked
     readonly property bool stepper: !!row.less
 
@@ -87,6 +88,7 @@ Rectangle {
         }
     }
     MouseArea {
+        id: area
         anchors.fill: parent
         z: 0
         hoverEnabled: true

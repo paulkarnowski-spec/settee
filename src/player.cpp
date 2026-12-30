@@ -59,6 +59,10 @@ Player::Player(History *history, const QString &configDir, QObject *parent)
     opt("image-display-duration", "inf");
     opt("network-timeout", "20");
     opt("resume-playback", "no");
+    // Resume from the keyframe before the saved place. Getting to the exact spot means
+    // decoding everything in between, which over a network can take many seconds.
+    // Our own seeks ask for exactness themselves.
+    opt("hr-seek", "no");
     opt("screenshot-directory", QStandardPaths::writableLocation(QStandardPaths::PicturesLocation).toUtf8());
     if (qEnvironmentVariableIsSet("SETTEE_MPV_LOG"))
         opt("log-file", qgetenv("SETTEE_MPV_LOG"));
@@ -72,6 +76,7 @@ Player::Player(History *history, const QString &configDir, QObject *parent)
     mpv_observe_property(h, 0, "pause", MPV_FORMAT_FLAG);
     mpv_observe_property(h, 0, "mute", MPV_FORMAT_FLAG);
     mpv_observe_property(h, 0, "paused-for-cache", MPV_FORMAT_FLAG);
+    mpv_observe_property(h, 0, "seeking", MPV_FORMAT_FLAG);
     mpv_observe_property(h, 0, "video-params/gamma", MPV_FORMAT_STRING);
     mpv_observe_property(h, 0, "track-list", MPV_FORMAT_NODE);
     mpv_observe_property(h, 0, "chapter-list", MPV_FORMAT_NODE);
@@ -81,6 +86,8 @@ Player::Player(History *history, const QString &configDir, QObject *parent)
     m_rtxTimer.setSingleShot(true);
     m_rtxTimer.setInterval(300);
     connect(&m_rtxTimer, &QTimer::timeout, this, &Player::applyRtx);
+    m_startTimer.setInterval(1000);
+    connect(&m_startTimer, &QTimer::timeout, this, &Player::checkStart);
     mpv_set_wakeup_callback(h, [](void *self) {
         QMetaObject::invokeMethod(static_cast<Player *>(self), &Player::drainEvents, Qt::QueuedConnection);
     }, this);
@@ -151,7 +158,11 @@ void Player::jump(int index)
 void Player::load()
 {
     const MediaEntry &e = m_queue[m_index];
-    m_loaded = false;
+    m_loaded = m_started = false;
+    m_startPosition = -1;
+    m_startTicks = 0;
+    m_startNote.clear();
+    m_startTimer.start();
     m_position = 0;
     m_duration = e.duration;
     m_lastSaved = 0;
@@ -185,9 +196,12 @@ void Player::setRenderReady()
 {
     if (m_renderReady) {
         // mpv dropped the picture when the last renderer went; ask for it back.
+        // It was on "auto" all along, so mpv would take that alone for no change.
         clearRtx(); // it belonged to the old window's graphics device
-        if (m_active && m_loaded)
+        if (m_active && m_loaded && get("vid").toInt() == 0) {
+            set("vid", "no");
             set("vid", "auto");
+        }
         m_rtxTimer.start();
         return;
     }
@@ -263,7 +277,7 @@ QSize Player::videoSize() const
 void Player::applyRtx()
 {
     const QSize size = videoSize();
-    if (!m_active || !m_loaded || size.isEmpty()) // it will be called again when there's a picture
+    if (!m_active || !m_started || size.isEmpty()) // it will be called again when there's a picture
         return;
     QString want;
     if (m_rtxOffered && !m_rtxFailed && isFilm())
@@ -282,6 +296,33 @@ void Player::applyRtx()
     const char *cmd[] = {"vf", "add", arg.constData(), nullptr};
     mpv_command_async(m_mpv.get(), kRtxReply, cmd);
     emit rtxChanged();
+}
+
+// A film that has loaded, has data waiting and isn't paused should be moving. If it
+// isn't after a few seconds, do what a person would: seek to where it already is. Once.
+void Player::checkStart()
+{
+    if (!m_active) {
+        m_startTimer.stop();
+        return;
+    }
+    if (!m_loaded || m_paused || m_cachePause)
+        return;
+    const double at = get("time-pos").toDouble();
+    // Until something is shown this is only where mpv is heading, not where it is.
+    const bool moving = m_started && m_startPosition >= 0 && at - m_startPosition > 0.2;
+    m_startPosition = m_started ? at : -1;
+    if (moving || m_queue[m_index].kind == MediaEntry::Image) {
+        m_startTimer.stop();
+        return;
+    }
+    if (++m_startTicks < 5 || (get("demuxer-cache-duration").toDouble() < 3 && !get("demuxer-cache-idle").toBool()))
+        return;
+    m_startTimer.stop();
+    m_startNote = tr("It had stopped at %1 s, so Settee started it again (%2, filter: %3)").arg(at, 0, 'f', 1)
+        .arg(!m_started ? tr("no picture yet") : m_seeking ? tr("seeking") : tr("not moving"), m_rtxFilter.isEmpty() ? tr("none") : m_rtxFilter);
+    qWarning("%s", qPrintable(m_startNote));
+    command({"seek", QString::number(at), "absolute+keyframes"});
 }
 
 void Player::clearRtx()
@@ -500,6 +541,8 @@ QVariantList Player::mediaDetails() const
     const double size = get("file-size").toDouble();
     add(tr("File"), {current()["title"].toString(), get("file-format").toString(),
                      size > 0 ? QLocale().formattedDataSize(qint64(size)) : QString()});
+    if (!m_startNote.isEmpty())
+        add(tr("Slow start"), {m_startNote});
     add(tr("Location"), {current()["url"].toString()});
     return out;
 }
@@ -516,6 +559,14 @@ void Player::drainEvents()
             break;
         case MPV_EVENT_START_FILE:
             m_entryId = static_cast<mpv_event_start_file *>(e->data)->playlist_entry_id;
+            m_started = false;
+            break;
+        case MPV_EVENT_PLAYBACK_RESTART:
+            if (!m_active || m_started)
+                break;
+            m_started = true;
+            emit bufferingChanged();
+            m_rtxTimer.start(); // not before: mpv would be changing filters while still finding its place
             break;
         case MPV_EVENT_FILE_LOADED:
             if (!m_active)
@@ -618,6 +669,9 @@ void Player::onProperty(const mpv_event_property *p)
         emit pausedChanged();
     } else if (name == "paused-for-cache") {
         m_cachePause = f;
+        emit bufferingChanged();
+    } else if (name == "seeking") {
+        m_seeking = f;
         emit bufferingChanged();
     } else if (name == "video-params/gamma") {
         const QByteArray g = has ? *static_cast<char **>(p->data) : "";

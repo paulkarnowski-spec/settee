@@ -58,7 +58,7 @@ ListView {
         required property int index
         width: list.width
         row: modelData
-        current: ListView.isCurrentItem && list.activeFocus
+        chosen: ListView.isCurrentItem && list.activeFocus
         onPicked: { list.currentIndex = index; if (row.run) row.run() }
     }
     Keys.onPressed: e => {
