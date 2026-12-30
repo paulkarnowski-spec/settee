@@ -33,6 +33,7 @@ qt_add_library(settee_core STATIC
   src/hdr.cpp src/hdr.h
   src/history.cpp src/history.h
   src/media.cpp src/media.h
+  src/rtx.cpp src/rtx.h
   src/steam.cpp src/steam.h
   src/vdf.cpp src/vdf.h
 )
@@ -99,7 +100,7 @@ option(SETTEE_TESTS "Build the unit tests" ON)
 if(SETTEE_TESTS)
   enable_testing()
   find_package(Qt6 REQUIRED COMPONENTS Test)
-  foreach(t tst_vdf tst_dlna tst_history tst_hdr)
+  foreach(t tst_vdf tst_dlna tst_history tst_hdr tst_rtx)
     qt_add_executable(${t} tests/${t}.cpp)
     set_target_properties(${t} PROPERTIES WIN32_EXECUTABLE FALSE)
     target_link_libraries(${t} PRIVATE settee_core Qt6::Test)

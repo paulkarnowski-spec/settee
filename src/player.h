@@ -1,6 +1,8 @@
 #pragma once
 #include "media.h"
 #include <QObject>
+#include <QSize>
+#include <QTimer>
 #include <QVariant>
 #include <memory>
 #include <mpv/client.h>
@@ -15,6 +17,10 @@ class Player : public QObject
     Q_PROPERTY(bool paused READ paused NOTIFY pausedChanged)
     Q_PROPERTY(bool buffering READ buffering NOTIFY bufferingChanged)
     Q_PROPERTY(bool hdrVideo READ hdrVideo NOTIFY hdrVideoChanged)
+    Q_PROPERTY(bool rtxOffered READ rtxOffered NOTIFY rtxChanged) // the graphics card can do RTX Video
+    Q_PROPERTY(bool rtxUpscale READ rtxUpscale WRITE setRtxUpscale NOTIFY rtxChanged)
+    Q_PROPERTY(bool rtxHdr READ rtxHdr WRITE setRtxHdr NOTIFY rtxChanged)
+    Q_PROPERTY(QString rtxStatus READ rtxStatus NOTIFY rtxChanged)
     Q_PROPERTY(bool hasVideo READ hasVideo NOTIFY tracksChanged)
     Q_PROPERTY(double position READ position NOTIFY positionChanged)
     Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
@@ -39,6 +45,16 @@ public:
     bool buffering() const { return m_active && (!m_loaded || m_cachePause); }
     bool hasVideo() const { return m_hasVideo; }
     bool hdrVideo() const { return m_hdrVideo; }
+    // The film is HDR, or RTX is going to make it so.
+    bool wantsHdrScreen() const;
+    bool rtxOffered() const { return m_rtxOffered; }
+    bool rtxUpscale() const { return m_rtxUpscale; }
+    bool rtxHdr() const { return m_rtxHdr; }
+    QString rtxStatus() const;
+    void setRtxOffered(bool on);
+    void setRtxUpscale(bool on);
+    void setRtxHdr(bool on);
+    void setScreenSize(const QSize &pixels);
     double position() const { return m_position; }
     double duration() const { return m_duration; }
     double volume() const { return m_volume; }
@@ -86,6 +102,7 @@ signals:
     void volumeChanged();
     void speedChanged();
     void hdrVideoChanged();
+    void rtxChanged();
     void tracksChanged();
     void chaptersChanged();
     void currentChanged();
@@ -100,6 +117,10 @@ private:
     void onProperty(const mpv_event_property *p);
     void onEnded(const mpv_event_end_file *e);
     void leave();
+    void applyRtx();
+    void clearRtx();
+    bool isFilm() const;
+    QSize videoSize() const;
 
     std::shared_ptr<mpv_handle> m_mpv;
     History *m_history;
@@ -110,5 +131,12 @@ private:
     bool m_autoplayNext = true, m_subtitlesOff = false, m_hdrVideo = false, m_held = false;
     double m_position = 0, m_duration = 0, m_volume = 100, m_speed = 1, m_lastSaved = 0;
     qint64 m_entryId = -1;
+    bool m_sdrVideo = false, m_hdrOutput = false;
+    bool m_rtxOffered = false, m_rtxUpscale = false, m_rtxHdr = false;
+    bool m_rtxFailed = false;                                // for this file
+    bool m_rtxUpscaleRefused = false, m_rtxHdrRefused = false; // by the driver
+    QString m_rtxFilter;
+    QSize m_screenSize;
+    QTimer m_rtxTimer;
     QVariantList m_tracks, m_chapters;
 };

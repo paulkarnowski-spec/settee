@@ -111,6 +111,8 @@ Window {
     function applySettings() {
         hdr.mode = app.setting("hdrMode", "auto")
         hdr.peak = app.setting("hdrPeak", 0)
+        core.rtxUpscale = app.setting("rtxUpscale", false)
+        core.rtxHdr = app.setting("rtxHdr", false)
         core.autoplayNext = app.setting("autoplayNext", true)
         core.set("hwdec", app.setting("hwdec", true) ? "auto-safe" : "no")
         core.set("alang", app.setting("audioLang", ""))

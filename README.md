@@ -21,6 +21,7 @@ then **Run anyway**. To upgrade, run the newer installer; your settings and watc
 
 - Plays films, music and pictures from the computer, network folders and DLNA media servers
 - HDR10 output. It switches Windows' HDR on for HDR films, and off again afterwards
+- NVIDIA RTX Video upscaling, and RTX HDR for ordinary video (new, and off by default)
 - Subtitles, audio tracks, chapters, playback speed and picture options
 - Continue watching, with thumbnails
 - Quit, sleep or shut down from the home screen
@@ -54,6 +55,17 @@ With a mouse, the wheel changes the volume while a film plays.
 Turn on HDR for the TV's HDMI port first (Samsung calls it HDMI UHD Color). While an HDR film
 plays full screen, **Options → About this file** says whether HDR is on, and if not, why.
 Settings has a brightness limit if highlights look wrong.
+
+## RTX Video
+
+With an NVIDIA RTX card, Settings has two switches under Screen, also in the options menu
+while a film plays:
+
+- **RTX upscaling** sharpens video that is smaller than the screen. HDR video is left alone.
+- **RTX HDR** turns ordinary video into HDR, switching the TV to HDR for the film.
+
+Turn on RTX video enhancement in the NVIDIA app as well: Settee can only ask, and the driver
+decides. **Options → About this file** says what was asked for, and whether it was refused.
 
 ## Known limits
 

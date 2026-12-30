@@ -82,11 +82,12 @@ image://thumb/<base64url path> --> Thumbnails (one worker thread, own mpv handle
 | `src/dlna.*`, `src/didl.*` | SSDP discovery and SOAP browsing; XML parsing |
 | `src/gamepad.*` | SDL to key events, with accelerating repeat |
 | `src/app.*` | Settings, drives, shares, credentials, input mode, cursor, keep-awake |
+| `src/rtx.*` | When to ask for NVIDIA RTX upscaling and RTX HDR |
 | `src/history.*`, `src/media.*` | Resume positions; file types and shared helpers |
 | `src/thumbnails.*` | Local artwork or an extracted frame, cached on disk |
 | `src/steam.*`, `src/vdf.*` | Adds the Steam shortcut and artwork |
 | `qml/` | Interface. `Main.qml` is the window, `Theme.qml` the colours and icons |
-| `tests/` | Qt Test: `tst_vdf`, `tst_dlna`, `tst_history`, `tst_hdr`. `make_clips.sh` and `check_shots.py` measure CI's screenshots |
+| `tests/` | Qt Test: `tst_vdf`, `tst_dlna`, `tst_history`, `tst_hdr`, `tst_rtx`. `make_clips.sh` and `check_shots.py` measure CI's screenshots |
 | `.github/workflows/windows.yml` | Windows build, tests, package (`packaging/windows-bundle.sh`) and a run of it |
 | `packaging/` | Icon, `.rc`, `.desktop`, `make_art.py` (draws the icon and Steam art) |
 
@@ -220,6 +221,14 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
 
 - **Pop-up questions stuck on the first answer** with keys or a pad: a ListView with
   `interactive: false` ignores arrow keys unless `keyNavigationEnabled` is set.
+
+- **RTX Video** goes through mpv's `d3d11vpp` filter, labelled `@rtx`, which `Player`
+  adds only once a film is playing: a filter that fails at the start costs the picture.
+  It's removed before each file and when the window is remade, because it holds the old
+  D3D11 device. Refusals by the driver only show up as mpv log messages. Qt creates its
+  device without `D3D11_CREATE_DEVICE_VIDEO_SUPPORT`; if RTX or d3d11va decoding turns
+  out not to work on a real card, look there first. `SETTEE_SIMULATE_RTX=1` offers it on
+  any machine, to test refusal. **Not yet confirmed on a real card.**
 
 ### Test traps
 - In a container with software OpenGL, mpv 0.37 often draws nothing but black. Stock

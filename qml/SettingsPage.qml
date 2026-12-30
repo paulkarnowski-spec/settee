@@ -36,6 +36,9 @@ FocusScope {
                 [["auto", qsTr("Automatic")], ["follow", qsTr("Same as Windows")], ["off", qsTr("Off")]]),
             choice(qsTr("HDR brightness limit"), qsTr("Brighter highlights are eased down to fit. Use your TV's peak if you know it"), "hdrPeak", 0,
                 [[0, qsTr("Automatic")], [400, "400"], [600, "600"], [800, "800"], [1000, "1000"], [1500, "1500"], [2000, "2000"], [4000, "4000"], [10000, qsTr("Leave it to the TV")]])
+        ] : []).concat(core.rtxOffered ? [
+            toggle(qsTr("RTX upscaling"), qsTr("Sharpens video smaller than the screen. Turn on RTX video enhancement in the NVIDIA app too"), "rtxUpscale", false),
+            toggle(qsTr("RTX HDR"), hdr.supported ? qsTr("Turns ordinary video into HDR") : qsTr("This screen doesn't report HDR support"), "rtxHdr", false)
         ] : []).concat([
             choice(qsTr("Interface size"), "", "scale", 1, [[0.85, qsTr("Small")], [1, qsTr("Normal")], [1.15, qsTr("Large")], [1.3, qsTr("Largest")]]),
             { header: qsTr("Settee") },

@@ -74,6 +74,12 @@ jobs:
           Get-ChildItem "$s\thumbs-mpv.log.thumb*" | ForEach-Object { "-- $($_.Name)"; Get-Content $_ | Select-String '\]\[[wefiv]\]\[(cplayer|vo|vf|image|ffmpeg|lavfi|vd)' | Select-Object -Last 25 | ForEach-Object Line }
           Play sdr "wait:4000;shot:$s\sdr.png;quit" @("$s\sdr.mkv")
           Play hdr "wait:4000;shot:$s\hdr.png;quit" @("$s\hdr.mkv")
+          $env:SETTEE_SIMULATE_RTX = "1" # no such card here: the film must play all the same
+          New-Item -ItemType Directory -Force "$s\p-rtx" | Out-Null
+          Set-Content "$s\p-rtx\settings.ini" "[ui]`nrtxUpscale=true"
+          Play rtx "wait:5000;shot:$s\rtx.png;Menu;wait:900;shot:$s\rtx-panel.png;quit" @("$s\sdr.mkv")
+          Select-String -Path "$s\rtx-mpv.log" -Pattern 'd3d11vpp|rtx' | Select-Object -First 12 | ForEach-Object Line
+          if (-not (Select-String -Quiet "$s\rtx-mpv.log" -Pattern "scaling-mode=nvidia")) { Write-Host "::error::RTX was never asked for"; $bad = $true }
           $env:SETTEE_SIMULATE_HDR = "1"
           New-Item -ItemType Directory -Force "$s\p-simhdr" | Out-Null
           Set-Content "$s\p-simhdr\settings.ini" "[ui]`nhdrPeak=10000"

@@ -1,5 +1,6 @@
 #include "player.h"
 #include "history.h"
+#include "rtx.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -7,6 +8,8 @@
 #include <QStandardPaths>
 #include <cmath>
 #include <stdexcept>
+
+constexpr quint64 kRtxReply = 1;
 
 static QVariant toVariant(const mpv_node &n)
 {
@@ -72,6 +75,12 @@ Player::Player(History *history, const QString &configDir, QObject *parent)
     mpv_observe_property(h, 0, "video-params/gamma", MPV_FORMAT_STRING);
     mpv_observe_property(h, 0, "track-list", MPV_FORMAT_NODE);
     mpv_observe_property(h, 0, "chapter-list", MPV_FORMAT_NODE);
+    mpv_observe_property(h, 0, "video-params/w", MPV_FORMAT_INT64);
+    mpv_request_log_messages(h, "warn"); // the only place the RTX filter says what the driver refused
+    // Several things settle at once when a film starts or the screen changes mode.
+    m_rtxTimer.setSingleShot(true);
+    m_rtxTimer.setInterval(300);
+    connect(&m_rtxTimer, &QTimer::timeout, this, &Player::applyRtx);
     mpv_set_wakeup_callback(h, [](void *self) {
         QMetaObject::invokeMethod(static_cast<Player *>(self), &Player::drainEvents, Qt::QueuedConnection);
     }, this);
@@ -161,6 +170,7 @@ void Player::load()
     if (!m_renderReady)
         return;
 
+    clearRtx(); // it was made for the last film's size
     const double at = m_resume ? m_history->resumePosition(e.id) : 0;
     mpv_set_property_string(m_mpv.get(), "start", at > 0 ? QByteArray::number(at, 'f', 2).constData() : "none");
     for (const char *p : {"aid", "sid", "vid"})
@@ -175,8 +185,10 @@ void Player::setRenderReady()
 {
     if (m_renderReady) {
         // mpv dropped the picture when the last renderer went; ask for it back.
+        clearRtx(); // it belonged to the old window's graphics device
         if (m_active && m_loaded)
             set("vid", "auto");
+        m_rtxTimer.start();
         return;
     }
     m_renderReady = true;
@@ -192,6 +204,128 @@ void Player::setHdrOutput(bool hdr, double peak)
     // default curve darkens shadows and faces as well.
     set("tone-mapping", hdr ? "bt.2390" : "auto");
     set("target-peak", hdr ? QString::number(qRound(peak)) : QString("auto"));
+    m_hdrOutput = hdr;
+    m_rtxTimer.start();
+}
+
+bool Player::isFilm() const
+{
+    return m_active && m_hasVideo && m_index >= 0 && m_queue[m_index].kind == MediaEntry::Video;
+}
+
+bool Player::wantsHdrScreen() const
+{
+    return m_hdrVideo || (m_rtxOffered && m_rtxHdr && !m_rtxHdrRefused && !m_rtxFailed && m_sdrVideo && isFilm());
+}
+
+void Player::setRtxOffered(bool on)
+{
+    if (on == m_rtxOffered)
+        return;
+    m_rtxOffered = on;
+    emit rtxChanged();
+    m_rtxTimer.start();
+}
+
+void Player::setRtxUpscale(bool on)
+{
+    if (on == m_rtxUpscale)
+        return;
+    m_rtxUpscale = on;
+    m_rtxUpscaleRefused = m_rtxFailed = false; // have another go
+    emit rtxChanged();
+    m_rtxTimer.start();
+}
+
+void Player::setRtxHdr(bool on)
+{
+    if (on == m_rtxHdr)
+        return;
+    m_rtxHdr = on;
+    m_rtxHdrRefused = m_rtxFailed = false;
+    emit rtxChanged();
+    m_rtxTimer.start();
+}
+
+void Player::setScreenSize(const QSize &pixels)
+{
+    if (pixels == m_screenSize)
+        return;
+    m_screenSize = pixels;
+    m_rtxTimer.start();
+}
+
+QSize Player::videoSize() const
+{
+    return {get("video-params/dw").toInt(), get("video-params/dh").toInt()};
+}
+
+void Player::applyRtx()
+{
+    const QSize size = videoSize();
+    if (!m_active || !m_loaded || size.isEmpty()) // it will be called again when there's a picture
+        return;
+    QString want;
+    if (m_rtxOffered && !m_rtxFailed && isFilm())
+        want = Rtx::filter({m_rtxUpscale && !m_rtxUpscaleRefused, m_rtxHdr && !m_rtxHdrRefused},
+                           {size, m_hdrVideo}, m_screenSize, m_hdrOutput);
+    if (want == m_rtxFilter)
+        return;
+    if (want.isEmpty()) {
+        clearRtx();
+        return;
+    }
+    // Added to a film that's already playing: if it can't be, mpv carries on without it,
+    // where a filter that was there from the start would cost us the picture.
+    m_rtxFilter = want;
+    const QByteArray arg = "@rtx:" + want.toUtf8();
+    const char *cmd[] = {"vf", "add", arg.constData(), nullptr};
+    mpv_command_async(m_mpv.get(), kRtxReply, cmd);
+    emit rtxChanged();
+}
+
+void Player::clearRtx()
+{
+    m_rtxFailed = false;
+    if (!m_rtxFilter.isEmpty()) {
+        m_rtxFilter.clear();
+        const char *cmd[] = {"vf", "remove", "@rtx", nullptr};
+        mpv_command(m_mpv.get(), cmd);
+    }
+    emit rtxChanged();
+}
+
+QString Player::rtxStatus() const
+{
+    if (!m_rtxUpscale && !m_rtxHdr)
+        return tr("Off.");
+    if (m_rtxFailed)
+        return tr("The graphics card couldn't start it, so the film is playing without it.");
+    QStringList s;
+    const QSize size = videoSize();
+    if (m_rtxUpscale) {
+        const double scale = Rtx::scaleFor({size, m_hdrVideo}, m_screenSize);
+        if (m_rtxUpscaleRefused)
+            s << tr("NVIDIA's driver refused upscaling.");
+        else if (m_hdrVideo)
+            s << tr("Upscaling is only used for ordinary video, not HDR.");
+        else if (scale == 1)
+            s << tr("This video doesn't need upscaling here.");
+        else if (m_rtxFilter.contains("scale="))
+            s << tr("Asking for upscaling from %1 × %2 to %3 × %4. Super resolution must also be on in the NVIDIA app.")
+                     .arg(size.width()).arg(size.height()).arg(qRound(size.width() * scale)).arg(qRound(size.height() * scale));
+    }
+    if (m_rtxHdr) {
+        if (m_rtxHdrRefused)
+            s << tr("NVIDIA's driver refused RTX HDR.");
+        else if (m_hdrVideo)
+            s << tr("The film is HDR already, so RTX HDR isn't needed.");
+        else if (m_rtxFilter.contains("true-hdr"))
+            s << tr("Asking for ordinary video to be turned into HDR.");
+        else if (!m_hdrOutput)
+            s << tr("RTX HDR is waiting for the screen to be in HDR.");
+    }
+    return s.join(' ');
 }
 
 void Player::hold(bool on)
@@ -394,6 +528,26 @@ void Player::drainEvents()
         case MPV_EVENT_END_FILE:
             onEnded(static_cast<mpv_event_end_file *>(e->data));
             break;
+        case MPV_EVENT_COMMAND_REPLY:
+            if (e->reply_userdata == kRtxReply && e->error < 0 && !m_rtxFilter.isEmpty()) {
+                m_rtxFilter.clear();
+                m_rtxFailed = true;
+                qWarning("RTX Video couldn't be started");
+                emit rtxChanged();
+            }
+            break;
+        case MPV_EVENT_LOG_MESSAGE: {
+            const QByteArray text = static_cast<mpv_event_log_message *>(e->data)->text;
+            bool *refused = text.contains("Failed to enable NVIDIA RTX Super Resolution") ? &m_rtxUpscaleRefused
+                : text.contains("NVIDIA RTX Video HDR not supported") || text.contains("Failed to enable NVIDIA RTX Video HDR")
+                ? &m_rtxHdrRefused : nullptr;
+            if (refused && !*refused) {
+                *refused = true;
+                emit rtxChanged();
+                m_rtxTimer.start();
+            }
+            break;
+        }
         default:
             break;
         }
@@ -468,10 +622,15 @@ void Player::onProperty(const mpv_event_property *p)
     } else if (name == "video-params/gamma") {
         const QByteArray g = has ? *static_cast<char **>(p->data) : "";
         const bool hdr = g == "pq" || g == "hlg";
+        m_sdrVideo = !g.isEmpty() && !hdr;
         if (hdr != m_hdrVideo) {
             m_hdrVideo = hdr;
             emit hdrVideoChanged();
         }
+        emit rtxChanged();
+        m_rtxTimer.start();
+    } else if (name == "video-params/w") {
+        m_rtxTimer.start();
     } else if (name == "track-list" && has) {
         m_tracks.clear();
         m_hasVideo = false;
@@ -482,6 +641,7 @@ void Player::onProperty(const mpv_event_property *p)
                 m_hasVideo = true;
         }
         emit tracksChanged();
+        emit rtxChanged();
     } else if (name == "chapter-list" && has) {
         m_chapters = toVariant(*static_cast<mpv_node *>(p->data)).toList();
         emit chaptersChanged();

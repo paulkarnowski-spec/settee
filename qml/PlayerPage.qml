@@ -53,6 +53,7 @@ FocusScope {
         function onCurrentChanged() { page.scrub = -1; commit.stop(); page.panel = ""; page.show(playButton) }
         function onPausedChanged() { page.show() }
         function onTracksChanged() { if (page.panel) page.refresh() }
+        function onRtxChanged() { if (page.panel === "info" || page.panel === "more") later.restart() }
     }
     Connections {
         target: hdr
@@ -335,6 +336,11 @@ FocusScope {
                 const de = core.get("deinterlace") === true || core.get("deinterlace") === "yes"
                 r.push({ label: qsTr("Deinterlace"), detail: qsTr("For old TV recordings with comb lines"), on: de, run: () => put("deinterlace", !de) })
                 r.push(stepper(qsTr("Brightness"), "brightness", 5, -100, 100, v => v, 0))
+                if (core.rtxOffered) {
+                    r.push({ label: qsTr("RTX upscaling"), on: core.rtxUpscale, run: () => app.setSetting("rtxUpscale", !core.rtxUpscale) })
+                    if (hdr.supported && hdr.mode !== "off" && !core.hdrVideo)
+                        r.push({ label: qsTr("RTX HDR"), on: core.rtxHdr, run: () => app.setSetting("rtxHdr", !core.rtxHdr) })
+                }
                 r.push({ label: qsTr("Save a screenshot"), run: () => { core.command(["screenshot", "subtitles"]); root.toast(qsTr("Saved to your Pictures folder.")) } })
             }
             const loop = core.get("loop-file")
@@ -354,6 +360,7 @@ FocusScope {
                 add(core.hdrVideo ? qsTr("HDR: %1").arg(hdr.output ? qsTr("on") : qsTr("not showing")) : qsTr("HDR"),
                     core.hdrVideo ? hdr.explanation : qsTr("This isn't an HDR video."))
                 if (hdr.offered) add(qsTr("Screen"), hdr.screenInfo)
+                if (core.rtxOffered) add(qsTr("RTX Video"), core.rtxStatus)
             }
             for (const d of core.mediaDetails()) add(d.label, d.detail)
         }

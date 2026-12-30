@@ -5,6 +5,7 @@
 #include "hdr.h"
 #include "history.h"
 #include "player.h"
+#include "rtx.h"
 #include "steam.h"
 #include "thumbnails.h"
 
@@ -236,9 +237,10 @@ int main(int argc, char *argv[])
     auto awake = [&] { app.keepAwake(player.active() && !player.paused()); };
     QObject::connect(&player, &Player::activeChanged, &app, awake);
     QObject::connect(&player, &Player::pausedChanged, &app, awake);
-    auto playback = [&] { hdr.setPlayback(player.active(), player.hdrVideo()); };
+    auto playback = [&] { hdr.setPlayback(player.active(), player.wantsHdrScreen()); };
     QObject::connect(&player, &Player::activeChanged, &hdr, playback);
     QObject::connect(&player, &Player::hdrVideoChanged, &hdr, playback);
+    QObject::connect(&player, &Player::rtxChanged, &hdr, playback);
     QObject::connect(&hdr, &Hdr::switching, &player, &Player::hold);
     QObject::connect(&hdr, &Hdr::changed, &player, [&] { player.setHdrOutput(hdr.output(), hdr.targetPeak()); });
     QObject::connect(&server, &QLocalServer::newConnection, &app, [&] {
@@ -277,7 +279,24 @@ int main(int argc, char *argv[])
             hdr.setFullscreen(v == QWindow::FullScreen);
     });
     QObject::connect(window, &QWindow::screenChanged, &hdr, &Hdr::refresh, Qt::QueuedConnection);
+    auto sized = [&player, window] { player.setScreenSize(window->size() * window->effectiveDevicePixelRatio()); };
+    QObject::connect(window, &QWindow::widthChanged, &player, sized);
+    QObject::connect(window, &QWindow::heightChanged, &player, sized);
+    QObject::connect(window, &QWindow::screenChanged, &player, sized, Qt::QueuedConnection);
+    sized();
+    if (qEnvironmentVariableIsSet("SETTEE_SIMULATE_RTX"))
+        player.setRtxOffered(true); // whatever the card; shows that a refusal does no harm
 #ifdef Q_OS_WIN
+    // Ask which card Qt really draws with: a laptop may have two.
+    QObject::connect(window, &QQuickWindow::beforeRendering, &player, [&player, window, asked = false]() mutable {
+        if (asked || !window->rhi())
+            return;
+        asked = true;
+        const QString card = QString::fromUtf8(window->rhi()->driverInfo().deviceName);
+        qInfo("drawing with %s", qPrintable(card));
+        if (Rtx::capable(card))
+            QMetaObject::invokeMethod(&player, [&player] { player.setRtxOffered(true); }, Qt::QueuedConnection);
+    }, Qt::DirectConnection);
     DisplayWatcher watcher(&hdr);
     qt.installNativeEventFilter(&watcher);
     if (!simulateHdr) {

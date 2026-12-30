@@ -44,9 +44,10 @@ for name in ("home", "settings", "home2"):
 if im := shot("thumbs"):
     vivid = sum(n for n, c in im.getcolors(1 << 24) if max(c) - min(c) > 120)
     check("thumbnails show a picture", vivid > 2000, f"{vivid} vivid pixels")
-if im := shot("sdr"):
-    vivid = sum(n for n, c in im.getcolors(1 << 24) if max(c) - min(c) > 120)
-    check("SDR video", vivid > im.width * im.height // 8, f"{vivid} vivid pixels")
+for name, what in ("sdr", "SDR video"), ("rtx", "video plays on when RTX can't start"):
+    if im := shot(name):
+        vivid = sum(n for n, c in im.getcolors(1 << 24) if max(c) - min(c) > 120)
+        check(what, vivid > im.width * im.height // 8, f"{vivid} vivid pixels")
 if im := shot("hdr"):
     b = [c[1] for c in bands(im)]
     check("HDR on an SDR screen", b == sorted(b) and b[0] < 6 and b[4] > 100 and b[7] > 235, b)
