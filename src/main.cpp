@@ -242,9 +242,6 @@ int main(int argc, char *argv[])
     QObject::connect(&player, &Player::hdrVideoChanged, &hdr, playback);
     QObject::connect(&player, &Player::rtxChanged, &hdr, playback);
     QObject::connect(&hdr, &Hdr::switching, &player, &Player::hold);
-    auto describe = [&] { hdr.setFilmInfo(player.hdrInfo()); };
-    QObject::connect(&player, &Player::pictureSettled, &hdr, describe);
-    QObject::connect(&player, &Player::activeChanged, &hdr, describe);
     QObject::connect(&hdr, &Hdr::changed, &player, [&] { player.setHdrOutput(hdr.output(), hdr.targetPeak()); });
     QObject::connect(&server, &QLocalServer::newConnection, &app, [&] {
         while (QLocalSocket *s = server.nextPendingConnection()) {
@@ -300,25 +297,6 @@ int main(int argc, char *argv[])
         if (Rtx::capable(card))
             QMetaObject::invokeMethod(&player, [&player] { player.setRtxOffered(true); }, Qt::QueuedConnection);
     }, Qt::DirectConnection);
-    // The GUI thread waits during synchronising, so its objects can be read here.
-    QObject::connect(window, &QQuickWindow::beforeSynchronizing, &hdr,
-        [&hdr, window, simulateHdr, chain = (void *)nullptr, size = QSize(), sent = HdrInfo()]() mutable {
-            QRhiSwapChain *s = window->swapChain();
-            if (!s || (s->format() != QRhiSwapChain::HDR10 && !simulateHdr))
-                return;
-            const HdrInfo now = hdr.info();
-            const bool fresh = s != chain || s->currentPixelSize() != size; // starts out with none
-            if (fresh ? !now.valid && !sent.valid : now == sent)
-                return;
-            chain = s;
-            size = s->currentPixelSize();
-            sent = now;
-            const QString error = sendHdrInfo(window, now);
-            qInfo("HDR details: %s, up to %g nits, brightest %g, average %g: %s", now.valid ? "sent" : "cleared",
-                  now.maxLuma, now.maxCll, now.maxFall, error.isEmpty() ? "ok" : qPrintable(error));
-            QMetaObject::invokeMethod(&hdr, [&hdr, error] { hdr.setInfoResult(error); }, Qt::QueuedConnection);
-        }, Qt::DirectConnection);
-    QObject::connect(&hdr, &Hdr::changed, window, &QQuickWindow::update);
     DisplayWatcher watcher(&hdr);
     qt.installNativeEventFilter(&watcher);
     if (!simulateHdr) {

@@ -81,7 +81,6 @@ Player::Player(History *history, const QString &configDir, QObject *parent)
     m_rtxTimer.setSingleShot(true);
     m_rtxTimer.setInterval(300);
     connect(&m_rtxTimer, &QTimer::timeout, this, &Player::applyRtx);
-    connect(&m_rtxTimer, &QTimer::timeout, this, &Player::pictureSettled);
     mpv_set_wakeup_callback(h, [](void *self) {
         QMetaObject::invokeMethod(static_cast<Player *>(self), &Player::drainEvents, Qt::QueuedConnection);
     }, this);
@@ -259,33 +258,6 @@ void Player::setScreenSize(const QSize &pixels)
 QSize Player::videoSize() const
 {
     return {get("video-params/dw").toInt(), get("video-params/dh").toInt()};
-}
-
-HdrInfo Player::hdrInfo() const
-{
-    HdrInfo i;
-    if (!m_active || !m_hasVideo)
-        return i;
-    if (!m_hdrVideo) {
-        // RTX HDR says nothing about its result; mpv too takes it to be 1000 nits.
-        i.valid = m_rtxFilter.contains("true-hdr");
-        i.maxLuma = 1000;
-        return i;
-    }
-    i.valid = true;
-    auto num = [this](const char *name) { return get(QString("video-params/") + name).toDouble(); };
-    i.maxLuma = num("max-luma");
-    i.minLuma = num("min-luma");
-    i.maxCll = num("max-cll");
-    i.maxFall = num("max-fall");
-    if (num("prim-red-x") > 0) { // only there when it differs from the usual
-        const std::pair<const char *, double *> all[] = {{"red", i.red}, {"green", i.green}, {"blue", i.blue}, {"white", i.white}};
-        for (const auto &[name, xy] : all) {
-            xy[0] = num(QByteArray("prim-").append(name).append("-x").constData());
-            xy[1] = num(QByteArray("prim-").append(name).append("-y").constData());
-        }
-    }
-    return i;
 }
 
 void Player::applyRtx()

@@ -30,7 +30,7 @@ pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 qt_add_library(settee_core STATIC
   src/didl.cpp src/didl.h
   src/dlna.cpp src/dlna.h
-  src/hdr.cpp src/hdr.h src/hdrinfo.h
+  src/hdr.cpp src/hdr.h
   src/history.cpp src/history.h
   src/media.cpp src/media.h
   src/rtx.cpp src/rtx.h
@@ -58,7 +58,6 @@ if(WIN32)
   target_sources(settee_core PRIVATE src/hdr_win.cpp)
   target_link_libraries(settee_core PUBLIC user32 dxgi dxguid)
   set_target_properties(settee PROPERTIES WIN32_EXECUTABLE TRUE)
-  target_sources(settee PRIVATE src/hdrinfo_win.cpp)
   target_link_libraries(settee PRIVATE netapi32 mpr advapi32 powrprof Qt6::GuiPrivate)
 else()
   target_sources(settee PRIVATE src/mpvitem_gl.cpp src/mpvitem_gl.h)

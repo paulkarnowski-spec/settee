@@ -1,5 +1,4 @@
 #pragma once
-#include "hdrinfo.h"
 #include "media.h"
 #include <QObject>
 #include <QSize>
@@ -56,7 +55,6 @@ public:
     void setRtxUpscale(bool on);
     void setRtxHdr(bool on);
     void setScreenSize(const QSize &pixels);
-    HdrInfo hdrInfo() const; // of the picture as it reaches the screen, RTX included
     double position() const { return m_position; }
     double duration() const { return m_duration; }
     double volume() const { return m_volume; }
@@ -105,7 +103,6 @@ signals:
     void speedChanged();
     void hdrVideoChanged();
     void rtxChanged();
-    void pictureSettled(); // a little after the film or how it's shown has changed
     void tracksChanged();
     void chaptersChanged();
     void currentChanged();

@@ -1,5 +1,4 @@
 #pragma once
-#include "hdrinfo.h"
 #include <QObject>
 #include <QTimer>
 #include <memory>
@@ -19,8 +18,6 @@ class Hdr : public QObject
     Q_PROPERTY(bool offered READ offered CONSTANT)           // this platform can do HDR
     Q_PROPERTY(QString explanation READ explanation NOTIFY changed) // what an HDR video looks like now, and why
     Q_PROPERTY(QString screenInfo READ screenInfo NOTIFY changed)
-    Q_PROPERTY(bool tellScreen READ tellScreen WRITE setTellScreen NOTIFY changed) // pass on the film's HDR10 metadata
-    Q_PROPERTY(QString told READ told NOTIFY changed)
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY changed) // auto, follow, off
     Q_PROPERTY(double peak READ peak WRITE setPeak NOTIFY changed)  // nits; 0 asks the screen
 public:
@@ -54,13 +51,6 @@ public:
     double targetPeak() const; // what mpv should aim for
     bool wantsSurface() const { return m_wantsSurface; }
 
-    bool tellScreen() const { return m_tellScreen; }
-    QString told() const;
-    HdrInfo info() const;             // what the window should carry now
-    void setTellScreen(bool on);
-    void setFilmInfo(const HdrInfo &film); // invalid when nothing HDR is playing
-    void setInfoResult(const QString &error);
-
     void setMode(const QString &m);
     void setPeak(double nits);
     void setWindow(QWindow *w);
@@ -86,9 +76,6 @@ private:
     Screen m_screen;
     QString m_mode = "auto";
     double m_peak = 0;
-    bool m_tellScreen = false;
-    HdrInfo m_film;
-    QString m_infoError;
     bool m_output = false, m_wantsSurface = false, m_fullscreen = false;
     bool m_active = false, m_hdrVideo = false;
     bool m_switched = false; // we turned HDR on, so we turn it off
