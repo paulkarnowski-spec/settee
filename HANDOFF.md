@@ -306,7 +306,7 @@ button's Sleep and Shut down have only been simulated (`SETTEE_SIMULATE_POWER=1`
 set it when automating those). DLNA and network
 folders with a password work there too. The owner keeps Windows in
 HDR all the time, so **turning HDR on and off has never run on real hardware**: Settee finds
-it on and leaves it. Not reported yet: that, and hardware decoding.
+it on and leaves it. Hardware decoding works there.
 
 1. **Test on the owner's PC and TV**: an HDR film (does the TV report HDR, does it switch
    back?), and launching from Big Picture.
