@@ -43,7 +43,11 @@ struct SeekPreview::Session
         if (qEnvironmentVariableIsSet("SETTEE_MPV_LOG"))
             mpv_set_option_string(mpv, "log-file", (qgetenv("SETTEE_MPV_LOG") + ".preview").constData());
         mpv_render_param params[] = {{MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_SW)}, {MPV_RENDER_PARAM_INVALID, nullptr}};
-        if (mpv_initialize(mpv) < 0 || mpv_render_context_create(&render, mpv, params) < 0) {
+        int r = mpv_initialize(mpv);
+        if (r >= 0)
+            r = mpv_render_context_create(&render, mpv, params);
+        if (r < 0) {
+            qWarning("seek previews: mpv couldn't start: %s", mpv_error_string(r));
             failed = true;
             return;
         }
@@ -92,8 +96,11 @@ struct SeekPreview::Session
         QElapsedTimer t;
         t.start();
         while (!stop() && t.elapsed() < (opening ? kOpenMs : kSeekMs)) {
-            const auto id = mpv_wait_event(mpv, 0.1)->event_id;
+            const mpv_event *e = mpv_wait_event(mpv, 0.1);
+            const auto id = e->event_id;
             if (id == MPV_EVENT_END_FILE || id == MPV_EVENT_SHUTDOWN) {
+                if (id == MPV_EVENT_END_FILE)
+                    qWarning("seek previews: %s", mpv_error_string(static_cast<mpv_event_end_file *>(e->data)->error));
                 failed = true; // can't be opened, or isn't something we can look around in
                 return {};
             }
@@ -106,6 +113,8 @@ struct SeekPreview::Session
                 return img;
             }
         }
+        if (!stop())
+            qWarning("seek previews: gave up waiting (%s, %s)", there ? "arrived" : "never arrived", img.isNull() ? "no picture" : "picture");
         failed |= opening && !stop();
         return {};
     }
@@ -138,7 +147,7 @@ void SeekPreview::request(const QString &url, bool hdr, double seconds, double d
     m_wake.wakeAll();
     l.unlock();
     if (!isRunning())
-        start(QThread::LowPriority);
+        start();
 }
 
 void SeekPreview::close()
@@ -197,6 +206,7 @@ void SeekPreview::run()
         QElapsedTimer t;
         t.start();
         const bool opening = !s;
+        const auto stop = [&] { QMutexLocker l(&m_mutex); return m_quit || m_wanted.url != w.url; };
         const qint64 slot = qRound64(w.seconds / w.step);
         w.seconds = double(slot) * w.step;
         if (opening)
@@ -207,7 +217,15 @@ void SeekPreview::run()
             deliver(w.url, *known);
             continue;
         }
-        QImage img = s->fetch(w.seconds, false, [&] { QMutexLocker l(&m_mutex); return m_quit || m_wanted.url != w.url; });
+        QImage img = s->fetch(w.seconds, false, stop);
+        if (opening && s->failed && w.hdr && !stop()) {
+            // Washed-out colours are better than nothing, if this system can't convert them.
+            w.hdr = false;
+            s.reset();
+            s = std::make_unique<Session>(w);
+            if (!s->failed)
+                img = s->fetch(w.seconds, false, stop);
+        }
         if (opening)
             qInfo(img.isNull() ? "seek previews: none for this film (%lld ms)" : "seek previews: first picture after %lld ms", t.elapsed());
         else if (qEnvironmentVariableIsSet("SETTEE_MPV_LOG"))
