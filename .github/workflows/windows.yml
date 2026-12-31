@@ -103,6 +103,9 @@ jobs:
           $env:SETTEE_SIMULATE_HDR = "on" # already on when Settee starts
           Play filmhdron "wait:6000;Menu;wait:900;shot:$s\filmhdron.png;quit" @("$s\small.mkv")
           if (-not (Select-String -Quiet "$s\filmhdron-mpv.log" -Pattern "nvidia-true-hdr=yes")) { Write-Host "::error::HDR was on already, but Settee didn't use it"; $bad = $true }
+          $env:QSG_ATLAS_SIZE_LIMIT = "1" # as when the picture gets a texture of its own
+          Play hdrpreview "wait:6000;Right;wait:200;Right;wait:250;shot:$s\hdrpreview.png;quit" @("$s\sdr.mkv")
+          Remove-Item Env:QSG_ATLAS_SIZE_LIMIT
           $env:SETTEE_SIMULATE_HDR = "1"
           Play simhdr "wait:9000;shot:$s\simhdr.png;Menu;wait:900;shot:$s\simhdr-panel.png;quit" @("$s\hdr.mkv")
           if ($bad) { exit 1 }

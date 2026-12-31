@@ -1,4 +1,5 @@
 #include "seekpreview.h"
+#include <QDeadlineTimer>
 #include <QElapsedTimer>
 #include <mpv/client.h>
 #include <mpv/render.h>
@@ -7,6 +8,7 @@ namespace {
 constexpr int kWidth = 480;
 constexpr int kOpenMs = 20000, kSeekMs = 6000; // a sleeping NAS, and a slow one
 constexpr double kNearEnough = 1.5;            // seconds
+constexpr int kTries = 4, kRetryMs = 3000;       // networks have hiccups
 constexpr int kKeep = 150;                     // pictures, about half a megabyte each
 }
 
@@ -78,7 +80,16 @@ struct SeekPreview::Session
             {MPV_RENDER_PARAM_SW_FORMAT, const_cast<char *>("bgr0")}, // RGB32 as it lies in memory
             {MPV_RENDER_PARAM_SW_STRIDE, &stride}, {MPV_RENDER_PARAM_SW_POINTER, img.bits()},
             {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &now}, {MPV_RENDER_PARAM_INVALID, nullptr}};
-        return mpv_render_context_render(render, p) < 0 ? QImage() : img;
+        if (mpv_render_context_render(render, p) < 0)
+            return {};
+        // mpv leaves the fourth byte as it happens to be. Qt can take it for opacity, and
+        // the picture then vanishes when the interface is a layer, as it is in HDR.
+        for (int y = 0; y < img.height(); ++y) {
+            auto *line = reinterpret_cast<QRgb *>(img.scanLine(y));
+            for (int x = 0; x < img.width(); ++x)
+                line[x] |= 0xff000000;
+        }
+        return img;
     }
 
     // The keyframe before `seconds`, or with `exact` the very frame. Null if it never comes.
@@ -143,7 +154,7 @@ void SeekPreview::request(const QString &url, bool hdr, double seconds, double d
 {
     QMutexLocker l(&m_mutex);
     // Neighbouring points on the bar share a picture.
-    m_wanted = {url, hdr, qMax(0.0, seconds), qMax(2.0, duration / 900)};
+    m_wanted = {url, hdr, qMax(0.0, seconds), qMax(2.0, duration / 900), 0};
     m_wake.wakeAll();
     l.unlock();
     if (!isRunning())
@@ -188,6 +199,7 @@ void SeekPreview::deliver(const QString &url, const QImage &image)
 void SeekPreview::run()
 {
     std::unique_ptr<Session> s;
+    int failures = 0; // to open this film
     while (true) {
         Wanted w;
         {
@@ -199,10 +211,39 @@ void SeekPreview::run()
             w = m_wanted;
             m_wanted.seconds = -1;
         }
-        if (s && s->url != w.url)
+        if (s && s->url != w.url) {
             s.reset();
+            failures = 0;
+        }
         if (w.seconds < 0 || w.url.isEmpty())
             continue;
+        if (s && s->failed) {
+            if (++failures >= kTries)
+                continue; // it's not going to
+            QMutexLocker l(&m_mutex);
+            const QDeadlineTimer later(kRetryMs);
+            while (!m_quit && m_wanted.url == w.url && !later.hasExpired())
+                m_wake.wait(&m_mutex, later);
+            if (m_quit)
+                break;
+            if (m_wanted.url != w.url)
+                continue;
+            if (m_wanted.seconds >= 0) { // they've moved on meanwhile
+                w = m_wanted;
+                m_wanted.seconds = -1;
+            }
+            l.unlock();
+            s.reset();
+        }
+        const Wanted asked = w;
+        // Whoever stays in one place on the bar won't ask again, so do it for them.
+        const auto retry = [&] {
+            QMutexLocker l(&m_mutex);
+            if (m_wanted.url == asked.url && m_wanted.seconds < 0 && asked.tries + 1 < kTries) {
+                m_wanted = asked;
+                ++m_wanted.tries;
+            }
+        };
         QElapsedTimer t;
         t.start();
         const bool opening = !s;
@@ -211,8 +252,10 @@ void SeekPreview::run()
         w.seconds = double(slot) * w.step;
         if (opening)
             s = std::make_unique<Session>(w);
-        if (s->failed)
+        if (s->failed) {
+            retry();
             continue;
+        }
         if (const QImage *known = s->pictures.object(slot)) {
             deliver(w.url, *known);
             continue;
@@ -230,8 +273,11 @@ void SeekPreview::run()
             qInfo(img.isNull() ? "seek previews: none for this film (%lld ms)" : "seek previews: first picture after %lld ms", t.elapsed());
         else if (qEnvironmentVariableIsSet("SETTEE_MPV_LOG"))
             qInfo("seek previews: %.0f s after %lld ms", w.seconds, t.elapsed());
-        if (img.isNull())
+        if (img.isNull()) {
+            retry();
             continue;
+        }
+        failures = 0;
         deliver(w.url, img);
         // Keyframes can be ten seconds apart. If nobody has moved on, get closer.
         if (farFrom(s->mpv, w.seconds)) {

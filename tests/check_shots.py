@@ -59,4 +59,11 @@ if im := shot("simhdr"):
 if im := shot("simhdr-panel"):
     check("interface brightness in HDR", count(im, CREAM_PQ, 2) > 5000 * im.width / 1280 and count(im, CREAM, 2) < 200,
           f"{count(im, CREAM_PQ, 2)} pixels")
+if im := shot("hdrpreview"):
+    # The film's red band is far to the left; here it can only be the preview's.
+    w, h = im.size
+    u = min(w / 1920, h / 1080)
+    part = im.crop((int(w - 495 * u), int(h - 440 * u), int(w - 90 * u), int(h - 330 * u)))
+    red = sum(n for n, (r, g, b) in part.getcolors(1 << 24) if r > g + 25 and r > b + 25)
+    check("seek preview shows in HDR", red > part.width * part.height // 12, f"{red} of {part.width * part.height} pixels")
 sys.exit(failures > 0)

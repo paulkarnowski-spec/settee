@@ -252,6 +252,9 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
 - **Seek previews** (`seekpreview.cpp`): a second mpv with the software renderer, started the
   first time the seek bar is used. The keyframe comes first, then the exact frame if nobody
   has moved on. Web video through yt-dlp gets only the time.
+  mpv leaves the fourth byte of "bgr0" undefined; it must be set to 0xff, or the picture is
+  invisible in HDR, where the interface is a layer (0.3.0 and 0.3.1 did that). To see such
+  faults on Linux, set `QSG_ATLAS_SIZE_LIMIT=1`. A film that can't be opened is tried 4 times.
 - **Favourites** are in `settings.ini` as { uri, title, detail, icon }.
 - mpv 0.42 ignores `vid=auto` when it's already auto, even if it dropped the track: go
   through `no`.

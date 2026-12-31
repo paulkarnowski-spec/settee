@@ -39,6 +39,7 @@ private:
         bool hdr = false;
         double seconds = -1; // none
         double step = 2;
+        int tries = 0;
     };
     void deliver(const QString &url, const QImage &image);
 
