@@ -3,7 +3,7 @@
 Written 29 December 2026, at the end of the first working session. This file is
 meant to be enough on its own: the chat it came from isn't available to you.
 
-**State in one line:** version 0.3.1 plays video on Linux and is built, packaged and
+**State in one line:** version 0.3.2 plays video on Linux and is built, packaged and
 test-run on Windows by GitHub Actions, HDR output included, but nobody has yet run it
 on a real Windows PC, HDR TV or gamepad.
 
