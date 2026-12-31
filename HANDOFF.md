@@ -236,6 +236,8 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
   send the film's HDR10 metadata to the screen".
 - **Refresh rate matching** was turned down: the owner's TV handles changes badly.
 
+- `Hdr` decides nothing until `setWindow()`. In 0.3.0 any mode but Automatic was applied
+  before the window existed, so with HDR already on Settee stayed in SDR.
 - **HDR modes:** "Automatic" switches the screen for HDR films and for RTX HDR; "HDR films
   only" (`film`) goes by the film itself, and also switches back when an ordinary film
   follows an HDR one. Neither touches a screen that already had HDR on.

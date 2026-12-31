@@ -54,7 +54,9 @@ QString Hdr::explanation() const
 
 QString Hdr::screenInfo() const
 {
-    QString s = m_screen.enabled ? tr("HDR is on in Windows.")
+    QString s = m_screen.enabled ? (m_output ? tr("HDR is on in Windows.")
+            : m_mode == "off" ? tr("HDR is on in Windows, but off in Settee's settings.")
+            : tr("HDR is on in Windows, but Settee's own window isn't in HDR."))
         : m_screen.supported ? tr("Supports HDR, which is off in Windows.") : tr("No HDR support reported.");
     if (m_screen.peak > 0)
         s += ' ' + tr("Reports a peak brightness of %1 nits.").arg(qRound(m_screen.peak));
@@ -82,6 +84,7 @@ void Hdr::setPeak(double nits)
 void Hdr::setWindow(QWindow *w)
 {
     m_window = w;
+    m_started = true;
     refresh();
 }
 
@@ -113,7 +116,9 @@ void Hdr::setOutput(bool hdr)
 
 void Hdr::refresh()
 {
-    if (!m_backend)
+    // The settings arrive before the window does. Deciding then would send
+    // surfaceOutdated() to nobody, and it isn't sent twice.
+    if (!m_backend || !m_started)
         return;
     const Screen now = m_backend->query(m_window);
     const bool different = now != m_screen;

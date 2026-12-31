@@ -97,8 +97,13 @@ jobs:
           if (-not (Select-String -Quiet "$s\rtxhdr-mpv.log" -Pattern "nvidia-true-hdr=yes")) { Write-Host "::error::RTX HDR was never asked for"; $bad = $true }
           New-Item -ItemType Directory -Force "$s\p-filmonly" | Out-Null
           Set-Content "$s\p-filmonly\settings.ini" "[ui]`nhdrMode=film`nrtxHdr=true"
+          Copy-Item -Recurse "$s\p-filmonly" "$s\p-filmhdron"
           Play filmonly "wait:6000;quit" @("$s\small.mkv")
           if (Select-String -Quiet "$s\filmonly-mpv.log" -Pattern "nvidia-true-hdr=yes") { Write-Host "::error::HDR films only turned HDR on for an ordinary film"; $bad = $true }
+          $env:SETTEE_SIMULATE_HDR = "on" # already on when Settee starts
+          Play filmhdron "wait:6000;Menu;wait:900;shot:$s\filmhdron.png;quit" @("$s\small.mkv")
+          if (-not (Select-String -Quiet "$s\filmhdron-mpv.log" -Pattern "nvidia-true-hdr=yes")) { Write-Host "::error::HDR was on already, but Settee didn't use it"; $bad = $true }
+          $env:SETTEE_SIMULATE_HDR = "1"
           Play simhdr "wait:9000;shot:$s\simhdr.png;Menu;wait:900;shot:$s\simhdr-panel.png;quit" @("$s\hdr.mkv")
           if ($bad) { exit 1 }
       - name: Install, upgrade, run and uninstall

@@ -77,6 +77,7 @@ private:
 
     std::unique_ptr<Backend> m_backend;
     QWindow *m_window = nullptr;
+    bool m_started = false; // there has been a window
     Screen m_screen;
     QString m_mode = "auto";
     double m_peak = 0;

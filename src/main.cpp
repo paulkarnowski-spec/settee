@@ -32,12 +32,12 @@
 #include <rhi/qrhi.h>
 #endif
 
-// Pretends the screen can do HDR and starts with it off, so that everything
+// Pretends the screen can do HDR, off to begin with unless the variable is "on", so that everything
 // except the screen can be tested anywhere. The colours look wrong: they're
 // HDR10 values shown as if they were ordinary ones.
 struct SimulatedHdr : Hdr::Backend
 {
-    bool on = false;
+    bool on = qgetenv("SETTEE_SIMULATE_HDR") == "on";
     Hdr::Screen query(QWindow *) override { return {true, on, 800}; }
     bool enable(QWindow *, bool v) override { on = v; return true; }
     void restore() override { on = false; }

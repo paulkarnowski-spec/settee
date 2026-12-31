@@ -149,6 +149,30 @@ private slots:
         }
         QVERIFY(tv.asked.isEmpty()); // it wasn't ours to turn off
     }
+    void settingsBeforeTheWindow_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::addColumn<bool>("wants");
+        QTest::newRow("auto") << "auto" << true;
+        QTest::newRow("film") << "film" << true;
+        QTest::newRow("follow") << "follow" << true;
+        QTest::newRow("off") << "off" << false;
+    }
+    void settingsBeforeTheWindow() // as at startup, when nobody is listening yet
+    {
+        QFETCH(QString, mode);
+        QFETCH(bool, wants);
+        Tv tv;
+        tv.screen.enabled = true;
+        Hdr h(std::make_unique<FakeBackend>(&tv));
+        h.setMode(mode);
+        QSignalSpy remake(&h, &Hdr::surfaceOutdated);
+        h.setFullscreen(true);
+        h.setWindow(nullptr);
+        QCOMPARE(remake.count(), wants ? 1 : 0);
+        QCOMPARE(h.wantsSurface(), wants);
+        QVERIFY(tv.asked.isEmpty());
+    }
     void hdrFilmsOnlyWithHdrAlreadyOn()
     {
         Tv tv;

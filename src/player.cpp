@@ -364,7 +364,7 @@ QString Player::rtxStatus() const
         else if (m_rtxFilter.contains("true-hdr"))
             s << tr("Asking for ordinary video to be turned into HDR.");
         else if (!m_hdrOutput)
-            s << tr("RTX HDR only works while the screen is in HDR, which it isn't now.");
+            s << tr("RTX HDR only works while Settee is showing HDR, which it isn't now.");
     }
     return s.join(' ');
 }
