@@ -74,7 +74,7 @@ jobs:
           Get-ChildItem "$s\thumbs-mpv.log.thumb*" | ForEach-Object { "-- $($_.Name)"; Get-Content $_ | Select-String '\]\[[wefiv]\]\[(cplayer|vo|vf|image|ffmpeg|lavfi|vd)' | Select-Object -Last 25 | ForEach-Object Line }
           Play sdr "wait:4000;shot:$s\sdr.png;quit" @("$s\sdr.mkv")
           Play hdr "wait:4000;shot:$s\hdr.png;quit" @("$s\hdr.mkv")
-          Play preview "wait:3000;Up;wait:200;Right;wait:200;Right;wait:250;Right;wait:250;shot:$s\preview.png;wait:9000;quit" @("$s\sdr.mkv")
+          Play preview "wait:6000;Right;wait:200;Right;wait:200;shot:$s\preview.png;wait:5000;quit" @("$s\sdr.mkv")
           if (Test-Path "$s\preview-mpv.log.preview") { Get-Content "$s\preview-mpv.log.preview" | Where-Object { $_ -notmatch 'config path|user path|Trying demuxer' } | Select-Object -Last 70 } else { Write-Host "previews were never started" }
           Select-String -Path "$s\preview-mpv.log" -Pattern 'seek|pause' | Select-Object -Last 12 | ForEach-Object Line
           if (-not (Select-String -Quiet "$s\preview.log" -Pattern "first picture after")) { Write-Host "::error::no picture on the seek bar"; $bad = $true }

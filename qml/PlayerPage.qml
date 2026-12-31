@@ -25,7 +25,11 @@ FocusScope {
         controls = true
         hide.restart()
         if (focusItem) focusItem.forceActiveFocus()
+        else if (idle.activeFocus) playButton.forceActiveFocus()
     }
+    // Has the focus while the controls are hidden. A hidden button would keep it, and
+    // its KeyNavigation would swallow the arrows.
+    Item { id: idle }
     function nudge(seconds) {
         if (!timeline) return
         scrub = Math.max(0, Math.min(core.duration - 1, at + seconds))
@@ -51,7 +55,7 @@ FocusScope {
     Timer { id: commit; interval: 280; onTriggered: { core.seekTo(page.scrub); settle.restart() } }
     Timer { id: settle; interval: 700; onTriggered: page.scrub = -1 }
     // Must not fire once the player is gone: taking focus while disabled leaves nothing focused.
-    Timer { id: hide; interval: 4000; onTriggered: if (core.active && !page.panel) { page.controls = false; if (!page.shown) page.forceActiveFocus() } }
+    Timer { id: hide; interval: 4000; onTriggered: if (core.active && !page.panel) { page.controls = false; if (!page.shown) idle.forceActiveFocus() } }
 
     Connections {
         target: core
@@ -416,7 +420,7 @@ FocusScope {
         e.accepted = true
         if (Theme.isBack(k)) {
             if (panel) backFromPanel()
-            else if (controls && !core.paused && !audioOnly) { controls = false; forceActiveFocus() }
+            else if (controls && !core.paused && !audioOnly) { controls = false; idle.forceActiveFocus() }
             else core.stop()
         }
         else if (Theme.isMenu(k)) panel ? closePanel() : openPanel("more")
@@ -427,7 +431,7 @@ FocusScope {
         else if (k === Qt.Key_PageDown && core.chapters.length) core.command(["add", "chapter", "1"])
         else if (k === Qt.Key_MediaNext || k === Qt.Key_N) core.next()
         else if (k === Qt.Key_MediaPrevious || k === Qt.Key_P) core.previous()
-        else if (k === Qt.Key_Info || k === Qt.Key_I) shown ? (controls = false) : show(playButton)
+        else if (k === Qt.Key_Info || k === Qt.Key_I) { if (!shown) show(playButton); else { controls = false; if (!shown) idle.forceActiveFocus() } }
         else if (k === Qt.Key_V || k === Qt.Key_S) openPanel("sub")
         else if (k === Qt.Key_B || k === Qt.Key_A) openPanel("audio")
         else if (k === Qt.Key_BracketLeft) { core.set("speed", Math.max(0.3, core.speed - 0.1)); root.toast(qsTr("Speed %1×").arg((core.speed - 0.1).toFixed(1))) }

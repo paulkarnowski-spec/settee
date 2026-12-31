@@ -252,6 +252,8 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
 - **Favourites** are in `settings.ini` as { uri, title, detail, icon }.
 - mpv 0.42 ignores `vid=auto` when it's already auto, even if it dropped the track: go
   through `no`.
+- When the player's controls hide, focus goes to `idle`. `page.forceActiveFocus()` isn't
+  enough: a FocusScope hands it back to the hidden button, which eats the arrow keys.
 - With the mouse, only what's under the pointer is highlighted, though focus stays put.
 
 ### Test traps
