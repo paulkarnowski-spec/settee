@@ -244,8 +244,8 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
   because reaching the exact spot over a slow link meant seconds of silent decoding. RTX
   waits for the first picture. If a film has data but doesn't move for 5 s, `checkStart()`
   seeks to where it is, once, and "Slow start" in About this file says so. The owner saw
-  films from the network not start until they skipped; **that was never reproduced**, so
-  ask whether it's gone before calling it fixed.
+  films from the network not start until they skipped; that was never reproduced
+  here, but they say it's gone with these changes.
 - **Seek previews** (`seekpreview.cpp`): a second mpv with the software renderer, started the
   first time the seek bar is used. The keyframe comes first, then the exact frame if nobody
   has moved on. Web video through yt-dlp gets only the time.
