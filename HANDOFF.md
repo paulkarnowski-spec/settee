@@ -3,7 +3,7 @@
 Written 29 December 2026, at the end of the first working session. This file is
 meant to be enough on its own: the chat it came from isn't available to you.
 
-**State in one line:** version 0.3.0 plays video on Linux and is built, packaged and
+**State in one line:** version 0.3.1 plays video on Linux and is built, packaged and
 test-run on Windows by GitHub Actions, HDR output included, but nobody has yet run it
 on a real Windows PC, HDR TV or gamepad.
 
@@ -229,6 +229,7 @@ Things that failed on Qt 6.4, so they don't get reintroduced:
   out not to work on a real card, look there first. `SETTEE_SIMULATE_RTX=1` offers it on
   any machine, to test refusal. Confirmed on the owner's
   RTX card: it starts, and the owner sees the difference.
+  The NVIDIA app reports both upscaling and HDR as active when Settee asks for them.
 
 - **Sending HDR10 metadata was tried and taken out.** `SetHDRMetaData` on Qt's swapchain
   (through the private `qrhid3d11_p.h`) was accepted by Windows but made no difference on
